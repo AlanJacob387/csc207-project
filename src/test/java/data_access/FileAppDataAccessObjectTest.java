@@ -192,6 +192,32 @@ class FileAppDataAccessObjectTest {
         assertNull(second.get("anyone"));
     }
 
+    @Test
+    void createTeamRefusesAnExistingIdInsteadOfReplacingTheTeam() {
+        final Path file = tempDir.resolve("app-data.json");
+        final FileAppDataAccessObject dao = new FileAppDataAccessObject(file);
+        dao.createTeam(new Team("u12", "Raptors", "Soccer", null));
+
+        final IllegalStateException thrown = assertThrows(IllegalStateException.class,
+                () -> dao.createTeam(new Team("u12", "Lions", "Hockey", null)));
+
+        assertTrue(thrown.getMessage().contains("already exists with id u12"));
+        assertEquals("Raptors", new FileAppDataAccessObject(file).getTeam("u12").getName());
+    }
+
+    @Test
+    void aTeamWhoseCreationCouldNotBeWrittenIsNotKept() throws IOException {
+        final Path blocker = tempDir.resolve("blocker");
+        Files.writeString(blocker, "a file, not a folder");
+        final FileAppDataAccessObject dao =
+                new FileAppDataAccessObject(blocker.resolve("app-data.json"));
+
+        assertThrows(UncheckedIOException.class,
+                () -> dao.createTeam(new Team("u12", "Raptors", "Soccer", null)));
+
+        assertNull(dao.getTeam("u12"));
+    }
+
     /**
      * A write that fails has to change nothing. The caller reports the failure,
      * and the change must not reappear on the next write that succeeds - and

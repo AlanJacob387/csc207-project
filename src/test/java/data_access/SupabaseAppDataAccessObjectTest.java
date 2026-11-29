@@ -395,6 +395,28 @@ class SupabaseAppDataAccessObjectTest {
     }
 
     @Test
+    void aNewTeamIsInsertedStrictly() {
+        store.createTeam(new entity.Team("u12", "Raptors", "Soccer", null));
+
+        final Recorded call = only();
+        assertEquals("POST", call.method);
+        assertEquals("/rest/v1/teams", call.path);
+        assertNull(call.query, "a strict insert must not ask for merge-duplicates");
+        assertEquals("u12", new JSONObject(call.body).getString("teamId"));
+        assertTrue(new JSONObject(call.body).isNull("coachUsername"));
+    }
+
+    @Test
+    void aDuplicateTeamIsReportedInsteadOfReplacingTheTeam() {
+        respond(409, "{\"code\":\"23505\",\"message\":\"duplicate key value\"}");
+
+        final IllegalStateException thrown = assertThrows(IllegalStateException.class,
+                () -> store.createTeam(new entity.Team("u12", "Raptors", "Soccer", null)));
+
+        assertTrue(thrown.getMessage().contains("already exists with id u12"));
+    }
+
+    @Test
     void aDuplicateAnnouncementIsReportedInsteadOfReplacingThePost() {
         respond(409, "{\"code\":\"23505\",\"message\":\"duplicate key value\"}");
 

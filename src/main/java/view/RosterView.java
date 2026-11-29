@@ -223,7 +223,7 @@ public class RosterView extends JPanel {
 
     /** Shows admin-only controls to admins and reloads the page for the new user. */
     private void resetForSession() {
-        final boolean isAdmin = session.getRole() == Role.ADMIN;
+        final boolean isAdmin = session.getCurrentRole() == Role.ADMIN;
         newTeamButton.setVisible(isAdmin);
         coachChoices.setVisible(isAdmin);
         saveCoachButton.setVisible(isAdmin);
@@ -269,7 +269,7 @@ public class RosterView extends JPanel {
             if (!viewModel.getTeams().isEmpty()) {
                 emptyMessage.setText("Select a team on the left.");
             }
-            else if (session.getRole() == Role.ADMIN) {
+            else if (session.getCurrentRole() == Role.ADMIN) {
                 emptyMessage.setText("No teams yet. Click \"+ New team\" to create one.");
             }
             else {

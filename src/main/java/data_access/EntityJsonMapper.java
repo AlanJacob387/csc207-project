@@ -6,8 +6,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import entity.Announcement;
+import entity.AbsenceNotice;
 import entity.AttendanceRecord;
 import entity.Event;
+import entity.EventNotification;
+import entity.ParentPlayerLink;
 import entity.Role;
 import entity.Team;
 import entity.User;
@@ -26,11 +29,53 @@ import entity.User;
  */
 public final class EntityJsonMapper {
 
+    /** Serializes one administrator-approved family link. */
+    public static JSONObject toJson(ParentPlayerLink link) {
+        return new JSONObject().put("parentUsername", link.getParentUsername())
+                .put("playerUsername", link.getPlayerUsername());
+    }
+
+    /** Restores a family link from the local store. */
+    public static ParentPlayerLink parentPlayerLinkFromJson(JSONObject json) {
+        return new ParentPlayerLink(json.getString("parentUsername"), json.getString("playerUsername"));
+    }
+
+    /** Serializes an advance absence notice separately from recorded attendance. */
+    public static JSONObject toJson(AbsenceNotice notice) {
+        return new JSONObject().put("noticeId", notice.getNoticeId())
+                .put("parentUsername", notice.getParentUsername())
+                .put("playerUsername", notice.getPlayerUsername()).put("eventId", notice.getEventId())
+                .put("reason", notice.getReason()).put("submittedAt", notice.getSubmittedAt().toString());
+    }
+
+    /** Restores a parent's notice and its original submission time. */
+    public static AbsenceNotice absenceNoticeFromJson(JSONObject json) {
+        return new AbsenceNotice(json.getString("noticeId"), json.getString("parentUsername"),
+                json.getString("playerUsername"), json.getString("eventId"), json.getString("reason"),
+                LocalDateTime.parse(json.getString("submittedAt")));
+    }
+
+    /** Serializes a durable change made to a scheduled event. */
+    public static JSONObject toJson(EventNotification notification) {
+        return new JSONObject().put("notificationId", notification.getNotificationId())
+                .put("eventId", notification.getEventId()).put("teamId", notification.getTeamId())
+                .put("changeType", notification.getChangeType()).put("message", notification.getMessage())
+                .put("createdAt", notification.getCreatedAt().toString());
+    }
+
+    /** Restores an event change without creating a second notification. */
+    public static EventNotification eventNotificationFromJson(JSONObject json) {
+        return new EventNotification(json.getString("notificationId"), json.getString("eventId"),
+                json.getString("teamId"), json.getString("changeType"), json.getString("message"),
+                LocalDateTime.parse(json.getString("createdAt")));
+    }
+
     // user keys
     private static final String USERNAME = "username";
     private static final String PASSWORD = "password";
     private static final String DISPLAY_NAME = "displayName";
     private static final String ROLE = "role";
+    private static final String ACTIVE = "active";
     // team keys
     private static final String TEAM_ID = "teamId";
     private static final String NAME = "name";
@@ -57,23 +102,40 @@ public final class EntityJsonMapper {
     private EntityJsonMapper() {
     }
 
-    /** Converts a user to JSON. */
+    /**
+     * Converts a user to JSON.
+     *
+     * The active flag is written only when the account is deactivated, so a
+     * document written before accounts could be deactivated keeps exactly its
+     * old shape and a missing flag keeps meaning "active". A store that needs
+     * the flag spelled out on every row (the database) adds it explicitly.
+     */
     public static JSONObject toJson(User user) {
         final JSONObject json = new JSONObject();
         json.put(USERNAME, user.getUsername());
         json.put(PASSWORD, user.getPassword());
         json.put(DISPLAY_NAME, user.getDisplayName());
         json.put(ROLE, user.getRole().name());
+        if (!user.isActive()) {
+            json.put(ACTIVE, false);
+        }
         return json;
     }
 
-    /** Rebuilds a user from JSON. */
+    /**
+     * Rebuilds a user from JSON.
+     *
+     * A record written before accounts could be deactivated has no active flag;
+     * treating a missing flag as true keeps older files and older database rows
+     * usable.
+     */
     public static User userFromJson(JSONObject json) {
         return new User(
                 json.getString(USERNAME),
                 json.getString(PASSWORD),
                 json.getString(DISPLAY_NAME),
-                Role.valueOf(json.getString(ROLE))
+                Role.valueOf(json.getString(ROLE)),
+                json.optBoolean(ACTIVE, true)
         );
     }
 

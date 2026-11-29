@@ -1,5 +1,27 @@
 # Daniel — communication and weather
 
+## Current delivery — November 23, 2026
+
+Working branch `daniel/l5-completion` implements all seven L5 use cases. UC-E1/E2 announcements were delivered in PR #9. UC-E3 now reads durable created/changed/cancelled event notifications. UC-E4/E5 let a linked parent submit or update an upcoming absence and let the team's coach read it. UC-F1/F2 provide explicit weather lookups and measured rain-risk flags with background workers, bounded caching, and unavailable states.
+
+The parent flows include the requested minimal L4 dependency bridge, with administrator-controlled link/unlink for existing parent/player accounts. Those links also authorize parent calendar, announcement, and notification reads. PR #10 was merged to supply the scheduling foundation. Shared L4 entities and L1 wiring still need owner review before merging this branch.
+
+The presentation dataset has one admin, two coaches, eight players, four parents, three teams, 42 upcoming events, and eight links. `seedDemo` creates a separate store only at an unused path. The app seeds only a genuinely empty store. Run commands, schema, CRC cards, L5 sequence diagrams, screenshots, and the five-minute script are documented in the README and `Documentation.md`.
+
+On November 23, independent L2 and L4 suites passed at `977b912` (120 tests) and `d171e05` (126 tests). Reproduced persistence and missing-coach issues are recorded in `Documentation.md` with owner follow-up. Those checks establish suite results, while teammate review and final integrated verification are recorded separately.
+
+### Delivery verification
+
+On November 23, `./gradlew --offline build installDist` passed 297 tests with zero failures and built the installed application and ZIP distribution. `./gradlew --offline test -Pnetwork` passed 298 tests with zero failures, including the live Toronto weather test (10.0 °C, 20% rain). The actual application configured by `Main.configure` was exercised through its forms, including parent links, absences, notifications, and authorization boundaries.
+
+A live event-panel check for November 24 resolved Toronto, Ontario, Canada and displayed 2.7 °C and 1% rain probability, fetched at `2026-11-23T20:42:14Z`. The three screenshots in `docs/images/` were captured from actual Swing pages and visually inspected. The live checks used four public API requests in total, with an estimated provider charge of CAD $0 under the published noncommercial terms. They created no provider account, subscription, or recurring activity.
+
+Regression coverage also verifies that actual create/edit/cancel flows clear and cancel obsolete rain flags, and that event management requires a current stored COACH role even for a previously assigned coach who is now a linked parent. The remaining merge step requires the owning lanes' review.
+
+## Historical review — November 9, 2026
+
+The sections below preserve the review at `7a754ee` and the announcement delivery on `daniel/communications-weather`. Their open-work and code-location statements describe that earlier state. The current delivery above and current source are the references for what is implemented now.
+
 Reviewed on November 9, 2026 against `main` at `7a754ee`.
 Working branch: `daniel/communications-weather`.
 
@@ -20,11 +42,12 @@ snapshot of the starting point at `7a754ee`.
 - Announcements appear newest first with author and posting time. The page
   supports team selection, refresh, empty states, and posting feedback. Failed
   posts retain the draft; signing out or changing users clears previous content.
-- Posts persist in an added `announcements` array in `data/app-data.json`.
-  Older stores without that array still load. Saves preserve existing records
-  and unrecognised sections/fields, reject duplicate announcement IDs, and stage
-  complete file contents before replacement. Failed announcement writes do not
-  publish the post in memory.
+- Posts persist in the `announcements` table when the hosted database is
+  configured, and otherwise in an added `announcements` array in
+  `data/app-data.json`. Older stores without that array still load. Saves
+  preserve existing records and unrecognised sections/fields, reject duplicate
+  announcement IDs, and stage complete file contents before replacement. Failed
+  announcement writes do not publish the post in memory.
 - Parent reads remain unavailable until the parent-to-player link contract
   exists. Event-change notifications and absence notices remain separate work.
 - `AppBuilder` and `Main` contain narrow page-wiring changes. Shared-file and
@@ -41,8 +64,9 @@ legacy account-save memory findings remain separate follow-up work.
 
 ## What exists
 
-- Login, signup, role-filtered navigation, local JSON persistence, and the
-  create-event slice are implemented. Login/signup are the useful slice examples.
+- Login, signup, role-filtered navigation, shared database persistence (local
+  file fallback), and the create-event slice are implemented. Login/signup are
+  the useful slice examples.
 - `AppBuilder.java:112–113` still registers an Announcements placeholder.
   There are no announcement, notification, absence-notice, or weather use-case
   packages, and no entities/storage for the three communication features.
@@ -106,7 +130,7 @@ paths are covered by the current tests.
 
 | Priority | Finding and evidence | Action / owner |
 |---|---|---|
-| High | Startup can overwrite records. `AppBuilder.java:208–219` checks only for `coach1`, then upserts `player1`, `parent1`, `admin1`, and `demo-team`. A store missing only `coach1` can lose existing passwords, profiles, or its team roster. | Alan/Andy: make demo initialization insert-only or explicitly separate it from real stores. Verify customized records survive startup. |
+| High | Startup can overwrite records. `AppBuilder.java:208–219` checks only for `coach1`, then upserts `player1`, `parent1`, `admin1`, and `demo-team`. A store missing only `coach1` can lose existing passwords, profiles, or its team roster. | Alan/Andy: make demo initialization insert-only or explicitly separate it from real stores. Verify customized records survive startup. **Resolved 2026-11-23:** each demo account is inserted only when that username is missing, the demo team only when its id is absent, and demo passwords are hashed as they are written. |
 | High | Failed writes leave memory changed. `FileAppDataAccessObject.java:86–88` puts a user into memory before persistence; the same pattern exists for other writes. A reported failed signup can still make that account usable until restart. Writes at `:288` also replace the only data file directly. | Andy: commit memory only after a successful durable write, or roll back; use a temporary sibling file and atomic replacement where supported. Add failed-write preservation tests before extending persistence for L5. |
 | High | A present, wrong-typed top-level JSON field is silently treated as empty by `FileAppDataAccessObject.java:295–298`. The next save rewrites that section and can discard data. | Andy: reject invalid schema while preserving the original file; distinguish absent collections from corrupt ones. Add a startup error/recovery path because eager loading at `AppBuilder.java:55` currently aborts startup on malformed storage. |
 | Medium | Missing forecast numbers become `NaN` temperature and `-1` precipitation (`OpenMeteoWeatherGateway.java:139–142`); `isRainRisk()` returns false for that unavailable precipitation (`:83–84`). HTTP success is not checked before parsing (`:101–106`). | Daniel: introduce explicit unavailable data and transport errors. Add offline tests for null/short arrays, invalid values, absent dates, HTTP failures, and the 59/60% boundary. |
@@ -114,9 +138,9 @@ paths are covered by the current tests.
 | Medium | The calendar and its export read a demo map rather than stored events (`CalendarView.java:134,229`). There is no create-event test package, despite the slice being marked done. | Alan: implement `view_schedule` and refresh after changes. Aidan/Alan: finish task 1.8 with interactor success/failure coverage. These are prerequisites for dependable event notifications and weather integration. |
 | Low | Export assigns an overnight event's end to the original date (`IcsExporter.java:73–75`), so a 23:30 event can end at 00:30 before it starts. | Alan: calculate the end as a date-time and cover midnight rollover when building `export_schedule`. |
 
-The signup role dropdown and plaintext local passwords are documented demo
-choices in `Lane-L3.md`, rather than newly discovered defects. Changes to that
-policy belong with Andy and the team.
+The signup role dropdown remains a documented demo choice in `Lane-L3.md`.
+Passwords are no longer plaintext: they are stored as PBKDF2 hashes since
+2026-11-23. Changes to either policy belong with Andy and the team.
 
 ## Planning inconsistencies to reconcile
 
@@ -156,11 +180,12 @@ memory, and a subsequent login succeeded despite no data file being created.
 Both checks reproduced the findings above. The harness and temporary data were
 removed; the repository's default store was not created or modified.
 
-The wrapper is tracked without an executable bit (`100644`), so the explicit
-`bash` invocation works on macOS/Linux without altering the existing file.
+The wrapper is now tracked with its executable bit (`100755`), so `./gradlew`
+works on a clean macOS/Linux checkout.
 Demo usernames are `coach1`, `player1`, `parent1`, and `admin1`, all seeded with
-password `pw`; use an isolated data directory until the startup overwrite risk
-is fixed. Runtime state belongs in the ignored `data/app-data.json` file.
+password `pw`; the startup seed is now insert-only per account, so an existing
+account is never overwritten. Runtime state lives in the hosted database when it
+is configured, and in the ignored `data/app-data.json` file otherwise.
 
 This review adds project instructions, a workflow skill, and this backlog only.
 Existing source files, shared documents, and runtime data are preserved.

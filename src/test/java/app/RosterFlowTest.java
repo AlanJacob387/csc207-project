@@ -17,15 +17,15 @@ import interface_adapter.assign_coach.AssignCoachViewModel;
 import interface_adapter.create_team.CreateTeamController;
 import interface_adapter.create_team.CreateTeamPresenter;
 import interface_adapter.create_team.CreateTeamViewModel;
-import interface_adapter.manage_roster.ManageRosterController;
-import interface_adapter.manage_roster.ManageRosterPresenter;
-import interface_adapter.manage_roster.ManageRosterViewModel;
+import interface_adapter.add_player.AddPlayerController;
+import interface_adapter.add_player.AddPlayerPresenter;
+import interface_adapter.add_player.AddPlayerViewModel;
 import interface_adapter.view_roster.ViewRosterController;
 import interface_adapter.view_roster.ViewRosterPresenter;
 import interface_adapter.view_roster.ViewRosterViewModel;
 import use_case.assign_coach.AssignCoachInteractor;
 import use_case.create_team.CreateTeamInteractor;
-import use_case.manage_roster.ManageRosterInteractor;
+import use_case.add_player.AddPlayerInteractor;
 import use_case.view_roster.ViewRosterInteractor;
 import use_case.view_roster.ViewRosterOutputData.TeamRoster;
 
@@ -54,10 +54,10 @@ class RosterFlowTest {
         new AssignCoachController(new AssignCoachInteractor(store,
                 new AssignCoachPresenter(coachViewModel)), session)
                 .execute("u12", "coach1");
-        final ManageRosterViewModel rosterViewModel = new ManageRosterViewModel();
-        new ManageRosterController(new ManageRosterInteractor(store,
-                new ManageRosterPresenter(rosterViewModel)), session)
-                .addPlayer("u12", "player1");
+        final AddPlayerViewModel rosterViewModel = new AddPlayerViewModel();
+        new AddPlayerController(new AddPlayerInteractor(store,
+                new AddPlayerPresenter(rosterViewModel)), session)
+                .execute("u12", "player1");
 
         assertEquals("Created Raptors (u12).", createViewModel.getSuccessMessage());
         assertEquals("coach1 now coaches u12.", coachViewModel.getSuccessMessage());

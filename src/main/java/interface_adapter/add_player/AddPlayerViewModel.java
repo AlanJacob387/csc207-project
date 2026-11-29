@@ -1,10 +1,10 @@
-package interface_adapter.manage_roster;
+package interface_adapter.add_player;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 
-/** Holds the success or error message shown after changing a roster. */
-public class ManageRosterViewModel {
+/** Holds the success or error message shown after trying to add a player to a team. */
+public class AddPlayerViewModel {
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
     private String successMessage = "";
     private String errorMessage = "";

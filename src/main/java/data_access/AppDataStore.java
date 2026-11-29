@@ -10,10 +10,11 @@ import entity.Event;
 import entity.Role;
 import entity.Team;
 import entity.User;
+import use_case.add_player.AddPlayerDataAccessInterface;
 import use_case.assign_coach.AssignCoachDataAccessInterface;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.create_team.CreateTeamDataAccessInterface;
-import use_case.manage_roster.ManageRosterDataAccessInterface;
+import use_case.remove_player.RemovePlayerDataAccessInterface;
 import use_case.view_roster.ViewRosterDataAccessInterface;
 import use_case.cancel_event.CancelEventDataAccessInterface;
 import use_case.change_password.ChangePasswordUserDataAccessInterface;
@@ -69,7 +70,8 @@ public interface AppDataStore extends
         FlagRainRiskDataAccessInterface,
         CreateTeamDataAccessInterface,
         AssignCoachDataAccessInterface,
-        ManageRosterDataAccessInterface,
+        AddPlayerDataAccessInterface,
+        RemovePlayerDataAccessInterface,
         ViewRosterDataAccessInterface {
 
     /**

@@ -31,8 +31,10 @@ import interface_adapter.assign_coach.AssignCoachController;
 import interface_adapter.assign_coach.AssignCoachViewModel;
 import interface_adapter.create_team.CreateTeamController;
 import interface_adapter.create_team.CreateTeamViewModel;
-import interface_adapter.manage_roster.ManageRosterController;
-import interface_adapter.manage_roster.ManageRosterViewModel;
+import interface_adapter.add_player.AddPlayerController;
+import interface_adapter.add_player.AddPlayerViewModel;
+import interface_adapter.remove_player.RemovePlayerController;
+import interface_adapter.remove_player.RemovePlayerViewModel;
 import interface_adapter.view_roster.ViewRosterController;
 import interface_adapter.view_roster.ViewRosterViewModel;
 import use_case.view_roster.ViewRosterOutputData.Person;
@@ -53,7 +55,8 @@ public class RosterView extends JPanel {
 
     private final CreateTeamController createTeamController;
     private final AssignCoachController assignCoachController;
-    private final ManageRosterController manageRosterController;
+    private final AddPlayerController addPlayerController;
+    private final RemovePlayerController removePlayerController;
     private final ViewRosterController viewController;
     private final ViewRosterViewModel viewModel;
     private final Session session;
@@ -90,13 +93,15 @@ public class RosterView extends JPanel {
     /** Connects the page to the four roster use cases and to session changes. */
     public RosterView(CreateTeamController createTeamController, CreateTeamViewModel createTeamViewModel,
                       AssignCoachController assignCoachController, AssignCoachViewModel assignCoachViewModel,
-                      ManageRosterController manageRosterController,
-                      ManageRosterViewModel manageRosterViewModel,
+                      AddPlayerController addPlayerController, AddPlayerViewModel addPlayerViewModel,
+                      RemovePlayerController removePlayerController,
+                      RemovePlayerViewModel removePlayerViewModel,
                       ViewRosterController viewController, ViewRosterViewModel viewModel,
                       Session session) {
         this.createTeamController = createTeamController;
         this.assignCoachController = assignCoachController;
-        this.manageRosterController = manageRosterController;
+        this.addPlayerController = addPlayerController;
+        this.removePlayerController = removePlayerController;
         this.viewController = viewController;
         this.viewModel = viewModel;
         this.session = session;
@@ -114,8 +119,10 @@ public class RosterView extends JPanel {
                 createTeamViewModel.getSuccessMessage(), createTeamViewModel.getErrorMessage()));
         assignCoachViewModel.addPropertyChangeListener(event -> afterChange(
                 assignCoachViewModel.getSuccessMessage(), assignCoachViewModel.getErrorMessage()));
-        manageRosterViewModel.addPropertyChangeListener(event -> afterChange(
-                manageRosterViewModel.getSuccessMessage(), manageRosterViewModel.getErrorMessage()));
+        addPlayerViewModel.addPropertyChangeListener(event -> afterChange(
+                addPlayerViewModel.getSuccessMessage(), addPlayerViewModel.getErrorMessage()));
+        removePlayerViewModel.addPropertyChangeListener(event -> afterChange(
+                removePlayerViewModel.getSuccessMessage(), removePlayerViewModel.getErrorMessage()));
         session.addPropertyChangeListener(event -> resetForSession());
         resetForSession();
     }
@@ -353,7 +360,7 @@ public class RosterView extends JPanel {
             showStatus("Click a player in the list first.", false);
             return;
         }
-        manageRosterController.removePlayer(selectedTeamId, player.id);
+        removePlayerController.execute(selectedTeamId, player.id);
     }
 
     private void addChosenPlayer() {
@@ -362,7 +369,7 @@ public class RosterView extends JPanel {
             showStatus("Choose a player to add first.", false);
             return;
         }
-        manageRosterController.addPlayer(selectedTeamId, player.id);
+        addPlayerController.execute(selectedTeamId, player.id);
     }
 
     /** After a new team is saved, clears the form and selects the new team. */

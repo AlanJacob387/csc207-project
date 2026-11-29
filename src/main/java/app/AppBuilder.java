@@ -109,15 +109,19 @@ import interface_adapter.assign_coach.AssignCoachViewModel;
 import interface_adapter.create_team.CreateTeamController;
 import interface_adapter.create_team.CreateTeamPresenter;
 import interface_adapter.create_team.CreateTeamViewModel;
-import interface_adapter.manage_roster.ManageRosterController;
-import interface_adapter.manage_roster.ManageRosterPresenter;
-import interface_adapter.manage_roster.ManageRosterViewModel;
+import interface_adapter.add_player.AddPlayerController;
+import interface_adapter.add_player.AddPlayerPresenter;
+import interface_adapter.add_player.AddPlayerViewModel;
+import interface_adapter.remove_player.RemovePlayerController;
+import interface_adapter.remove_player.RemovePlayerPresenter;
+import interface_adapter.remove_player.RemovePlayerViewModel;
 import interface_adapter.view_roster.ViewRosterController;
 import interface_adapter.view_roster.ViewRosterPresenter;
 import interface_adapter.view_roster.ViewRosterViewModel;
 import use_case.assign_coach.AssignCoachInteractor;
 import use_case.create_team.CreateTeamInteractor;
-import use_case.manage_roster.ManageRosterInteractor;
+import use_case.add_player.AddPlayerInteractor;
+import use_case.remove_player.RemovePlayerInteractor;
 import use_case.view_roster.ViewRosterInteractor;
 import view.RosterView;
 import view.AnnouncementsView;
@@ -576,15 +580,16 @@ public class AppBuilder {
     }
 
     /**
-     * Adds the Roster page with the create team, assign coach, manage roster and
-     * view roster use cases. Admins and coaches see the page. Call it after addAppShell().
+     * Adds the Roster page with the create team, assign coach, add player,
+     * remove player and view roster use cases. Admins and coaches see the page. Call it after addAppShell().
      *
      * @return this builder, so the calls can be chained
      */
     public AppBuilder addRosterUseCases() {
         final CreateTeamViewModel createTeamViewModel = new CreateTeamViewModel();
         final AssignCoachViewModel assignCoachViewModel = new AssignCoachViewModel();
-        final ManageRosterViewModel manageRosterViewModel = new ManageRosterViewModel();
+        final AddPlayerViewModel addPlayerViewModel = new AddPlayerViewModel();
+        final RemovePlayerViewModel removePlayerViewModel = new RemovePlayerViewModel();
         final ViewRosterViewModel viewRosterViewModel = new ViewRosterViewModel();
 
         final CreateTeamController createTeamController = new CreateTeamController(
@@ -593,8 +598,11 @@ public class AppBuilder {
         final AssignCoachController assignCoachController = new AssignCoachController(
                 new AssignCoachInteractor(dataAccess, new AssignCoachPresenter(assignCoachViewModel)),
                 session);
-        final ManageRosterController manageRosterController = new ManageRosterController(
-                new ManageRosterInteractor(dataAccess, new ManageRosterPresenter(manageRosterViewModel)),
+        final AddPlayerController addPlayerController = new AddPlayerController(
+                new AddPlayerInteractor(dataAccess, new AddPlayerPresenter(addPlayerViewModel)),
+                session);
+        final RemovePlayerController removePlayerController = new RemovePlayerController(
+                new RemovePlayerInteractor(dataAccess, new RemovePlayerPresenter(removePlayerViewModel)),
                 session);
         final ViewRosterController viewRosterController = new ViewRosterController(
                 new ViewRosterInteractor(dataAccess, new ViewRosterPresenter(viewRosterViewModel)),
@@ -602,7 +610,8 @@ public class AppBuilder {
 
         appShell.addPage("Roster", new RosterView(createTeamController, createTeamViewModel,
                 assignCoachController, assignCoachViewModel,
-                manageRosterController, manageRosterViewModel,
+                addPlayerController, addPlayerViewModel,
+                removePlayerController, removePlayerViewModel,
                 viewRosterController, viewRosterViewModel, session),
                 Role.ADMIN, Role.COACH);
         return this;

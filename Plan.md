@@ -54,7 +54,7 @@ Every interaction a user can trigger is its own Clean Architecture slice: its ow
 | L1 | Alan | UC-B1 to UC-B7 | 7 | 7 |
 | L2 | Aidan | UC-C1 to UC-C6 | 6 | 0 |
 | L3 | Andy | UC-A1 to UC-A7 | 7 | 7 |
-| L4 | Aarav | UC-D1 to UC-D6 | 6 | 0 |
+| L4 | Aarav | UC-D1 to UC-D6 | 6 | 4 |
 | L5 | Daniel | UC-E1 to UC-E5, UC-F1 and UC-F2 | 7 | 0 |
 
 ### Catalogue
@@ -81,10 +81,10 @@ Every interaction a user can trigger is its own Clean Architecture slice: its ow
 | UC-C4 | `view_attendance_history` | My Stats page (player) | L2 | 3 | P1 | |
 | UC-C5 | `view_stats` | My Stats page (player) | L2 | 3 | P1 | |
 | UC-C6 | `record_stats` | Attendance page (coach) - only if D1 is structured | L2 | 3 | P2 | |
-| UC-D1 | `create_team` | Roster page (admin) | L4 | 2 | P0 | |
-| UC-D2 | `assign_coach` | Roster page (admin) | L4 | 2 | P0 | |
-| UC-D3 | `manage_roster` | Roster page - add or remove a player | L4 | 2 | P0 | |
-| UC-D4 | `view_roster` | Roster page | L4 | 2 | P0 | |
+| UC-D1 | `create_team` | Roster page (admin) | L4 | 2 | P0 | done |
+| UC-D2 | `assign_coach` | Roster page (admin) | L4 | 2 | P0 | done |
+| UC-D3 | `add_player`, `remove_player` | Roster page - add or remove a player | L4 | 2 | P0 | done |
+| UC-D4 | `view_roster` | Roster page | L4 | 2 | P0 | done |
 | UC-D5 | `link_parent_to_player` | Parent - link to a player | L4 | 3 | P1 | |
 | UC-D6 | `view_child_schedule` | Calendar (parent) | L4 | 3 | P1 | |
 | UC-E1 | `post_announcement` | Announcements page (coach) | L5 | 2 | P1 | implemented on `daniel/l5-completion`; review pending |
@@ -132,7 +132,7 @@ Nothing can be built in parallel until persistence, navigation and roles are rea
 | 2.3 | Event details page + `edit_event` / `cancel_event` use cases (the date-click TODO in `CalendarView`) | UC-B3, UC-B4, UC-B6 | L1 | 2.1 | cancelled events visibly flagged everywhere | Wed 11-11 | done |
 | 2.4 | `record_attendance` use case (PRESENT / ABSENT / EXCUSED per player) | UC-C1 | L2 | 1.5, 1.6 | coach marks a whole roster's attendance | Tue 11-10 | |
 | 2.5 | `rsvp` use case: player responds to an upcoming event | UC-C3 | L2 | 2.1 | RSVP stored and visible to the coach | Wed 11-11 | |
-| 2.6 | `manage_teams` use case: create team, assign coach, add/remove players (Roster page) | UC-D1, UC-D2, UC-D3, UC-D4 | L4 | 1.5 | Roster page functional | Wed 11-11 | |
+| 2.6 | `manage_teams` use case: create team, assign coach, add/remove players (Roster page) | UC-D1, UC-D2, UC-D3, UC-D4 | L4 | 1.5 | Roster page functional | Wed 11-11 | done |
 | 2.7 | `Announcement` entity + `post_announcement` use case | UC-E1, UC-E2 | L5 | 1.1 | Announcements page lists posts | Tue 11-10 | |
 | 2.8 | Event-change notification feed (created / changed / cancelled) | UC-E3 | L5 | 2.3, 2.7 | players and parents see a notification feed | Wed 11-11 | |
 | 2.9 | Sprint 2 test verification + coverage check (non-authors only) |  | L3 | 2.1–2.8 | green suite, gaps logged as issues | Wed 11-11 | |

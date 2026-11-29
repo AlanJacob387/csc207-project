@@ -1,13 +1,20 @@
 package use_case.create_team;
 
+import java.util.List;
+
 import entity.Team;
 import entity.User;
 
-/** Reads the acting user, checks team IDs, and saves a new team. */
+/** Reads the acting user and the existing teams, and creates a new team. */
 public interface CreateTeamDataAccessInterface {
     User get(String username);
 
-    boolean teamExists(String teamId);
+    List<Team> getAllTeams();
 
-    void saveTeam(Team team);
+    /**
+     * Saves a new team, refusing an id that is already stored.
+     *
+     * @throws IllegalStateException if a team with that id already exists
+     */
+    void createTeam(Team team);
 }

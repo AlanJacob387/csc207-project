@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -90,6 +92,56 @@ class CreateTeamInteractorTest {
     }
 
     @Test
+    void teamIdThatDiffersOnlyByCapitalLettersIsRejected() {
+        store.teams.put("u12", new Team("u12", "Old Team", "Soccer", "coach1"));
+
+        interactor.execute(new CreateTeamInputData("admin1", "U12", "Raptors", "Basketball"));
+
+        assertEquals("A team with ID \"u12\" already exists.", presenter.error);
+        assertEquals(1, store.teams.size());
+    }
+
+    @Test
+    void teamIdWithASpaceIsRejected() {
+        interactor.execute(new CreateTeamInputData("admin1", "u12 raptors", "Raptors", "Basketball"));
+
+        assertEquals("A team ID can only use letters, numbers, - and _ (no spaces), up to 30 characters.",
+                presenter.error);
+        assertTrue(store.teams.isEmpty());
+    }
+
+    @Test
+    void teamIdThatIsTooLongIsRejected() {
+        interactor.execute(new CreateTeamInputData("admin1", "a".repeat(31), "Raptors", "Basketball"));
+
+        assertTrue(presenter.error.startsWith("A team ID can only use"));
+        assertTrue(store.teams.isEmpty());
+    }
+
+    @Test
+    void nameAndSportHaveLengthLimits() {
+        interactor.execute(new CreateTeamInputData("admin1", "t1", "n".repeat(51), "Basketball"));
+        assertEquals("A team name can be up to 50 characters.", presenter.error);
+
+        interactor.execute(new CreateTeamInputData("admin1", "t1", "Raptors", "s".repeat(31)));
+        assertEquals("A sport can be up to 30 characters.", presenter.error);
+
+        assertTrue(store.teams.isEmpty());
+    }
+
+    @Test
+    void anotherAdminCreatingTheSameIdFirstIsReportedNotOverwritten() {
+        // The store refuses the insert, as it would if another admin saved this ID
+        // between the duplicate check and the save.
+        store.refuseInsert = true;
+
+        interactor.execute(new CreateTeamInputData("admin1", "t1", "Raptors", "Basketball"));
+
+        assertNull(presenter.success);
+        assertEquals("Could not save the team: A team already exists with id t1", presenter.error);
+    }
+
+    @Test
     void storageFailureIsReportedInsteadOfSuccess() {
         store.failOnSave = true;
 
@@ -103,6 +155,7 @@ class CreateTeamInteractorTest {
         private final Map<String, User> users = new HashMap<>();
         private final Map<String, Team> teams = new HashMap<>();
         private boolean failOnSave;
+        private boolean refuseInsert;
 
         @Override
         public User get(String username) {
@@ -110,14 +163,17 @@ class CreateTeamInteractorTest {
         }
 
         @Override
-        public boolean teamExists(String teamId) {
-            return teams.containsKey(teamId);
+        public List<Team> getAllTeams() {
+            return new ArrayList<>(teams.values());
         }
 
         @Override
-        public void saveTeam(Team team) {
+        public void createTeam(Team team) {
             if (failOnSave) {
                 throw new UncheckedIOException("disk full", new IOException("disk full"));
+            }
+            if (refuseInsert || teams.containsKey(team.getTeamId())) {
+                throw new IllegalStateException("A team already exists with id " + team.getTeamId());
             }
             teams.put(team.getTeamId(), team);
         }

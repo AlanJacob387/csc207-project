@@ -333,7 +333,7 @@ public class RosterView extends JPanel {
         form.add(newTeamName);
         form.add(new JLabel("Sport (for example: Basketball)"));
         form.add(newTeamSport);
-        form.add(new JLabel("Team ID - short, no spaces (for example: u12-raptors)"));
+        form.add(new JLabel("Team ID - letters, numbers, - or _, no spaces (for example: u12-raptors)"));
         form.add(newTeamId);
         form.add(new JLabel("Coaches type the team ID on the New Event page."));
 

@@ -23,7 +23,7 @@ Clean Architecture, one package per layer:
 
 - **Layer and package diagram** - L1 (task 1.7), below
 - **Entity model diagram and CRC cards** - owed by L4
-- **Class diagram for attendance/stats** - owed by L2
+- **Class diagram for attendance/stats** - L2, included below
 
 ### Layer and package diagram (L1)
 
@@ -194,7 +194,7 @@ Each slice is a pair of packages with the same name:
 
 **Where views are built.** Only three methods exist purely to build views: `addLoginView()`, `addSignupView()` and `addChangePasswordView()`. The other pages are built inside larger methods:
 
-- `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, plus placeholder panels for My Stats and Roster.
+- `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, plus a placeholder panel for Roster.
 - `addViewEventDetailsUseCase()` builds the `EventDetailsView` panel. The panel is built once. Each call to `open()` creates a new modal `JDialog` around it and disposes that dialog when it closes.
 - `addCreateEventUseCase()` builds `CreateEventView`, because that view takes its controller in its constructor.
 - `addAnnouncementUseCases()` wires two use cases (`post_announcement` and `view_announcements`) and builds the `AnnouncementsView` that both of them share.
@@ -225,9 +225,9 @@ Each slice is a pair of packages with the same name:
     - `eventsListView` (`addBrowseEventsUseCase()`)
     - `eventDetailsView` (`addEditEventUseCase()`, `addCancelEventUseCase()`)
   - **Crash later.** `addSignupUseCase()` and `addLogoutUseCase()` only pass `loginViewModel` into a presenter constructor, so a null there is stored without complaint. It fails later: at the first successful sign-up, when `SignupPresenter` writes the welcome message to it, and at the first logout attempt, when `LogoutPresenter` clears it or writes an error to it.
-- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. `addAppShell()` adds the first four (Calendar, Events, My Stats, Roster), so those always lead. Pages added by later methods are appended in `Main`'s call order: New Event (`addCreateEventUseCase()`), Account (`addChangePasswordView()`), then Announcements. A coach currently sees Calendar, Events, Roster, New Event, Account, Announcements.
+- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. `addAppShell()` adds Calendar, Events and Roster. Pages added by later methods are appended in `Main`'s call order, including Attendance, RSVP and My Stats through the L2 builder methods.
 - **Edit, cancel and browse follow `addViewEventDetailsUseCase()`.** That method creates the one `EventDetailsView` panel and connects it to the calendar. `addEditEventUseCase()` and `addCancelEventUseCase()` call `eventDetailsView.set...Controller(...)` straight away, so they would fail with a `NullPointerException` if the panel did not exist yet. `addBrowseEventsUseCase()` only reads `eventDetailsView` inside its row-click callback, so it would not crash at startup, but the first click would fail if the panel were never created. It is kept after for the same reason, and so `Main` shows the dependency. What the three slices share is the panel and its controllers; the `JDialog` around it is new on every `open()`. The panel's close callback is always `calendarView::refresh`, so closing it reloads the calendar even when it was opened from the Events page. The Events page reloads itself separately once `open()` returns.
-- **Announcements are last.** `addAnnouncementUseCases()` runs last in `Main`, so Announcements is the last item in the sidebar. Moving it up means moving that call earlier in `Main`.
+- **Announcements order.** The Announcements page is added by `addAnnouncementUseCases()` in `Main`. Its position in the sidebar follows the builder call order.
 
 ## 3. Use cases
 
@@ -784,12 +784,11 @@ announcements, event notifications, parent links and absence notices - and
 `EntityJsonMapper` is the single place the on-disk shape lives, which is what lets
 the hosted store reuse it row for row.
 
-`db/schema.sql` holds the schema: eight tables (the five original ones plus
-`parent_links`, `absence_notices` and `event_notifications`) whose camelCase quoted columns match
-the JSON keys `EntityJsonMapper` already produces, check constraints on role and
-status, foreign keys between the tables, row level security, and select/insert/
-update policies for the `anon` role. `EntityJsonMapper` stays the single place the
-record shape lives, so the database and the file store share one format.
+`db/schema.sql` holds the schema: nine tables (the five original ones plus
+`parent_links`, `absence_notices`, `event_notifications` and `rsvps`) whose camelCase quoted columns match
+the JSON keys used by the application, check constraints on role,
+status and RSVP response, foreign keys between the tables, row level security,
+and select/insert/update policies for the `anon` role.
 
 **Connecting.** `DatabaseConfig` looks for the project URL and publishable key in
 this order: `TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY`, then the
@@ -1022,8 +1021,7 @@ sign-in page, paste the project URL and publishable key, test and save
   `ManageUsersDataAccessInterface` includes `updateRole` and `updateActive`, which
   `ListAccountsInteractor` never calls. Splitting it would duplicate the
   administrator interface for one method, so it is recorded here instead.
-- Attendance, RSVP, stats and roster management are maintained on the other
-  lanes' branches and remain subject to integration and review.
+- Attendance, RSVP and stats are integrated with both persistence implementations in PR #11 and await review. Roster management remains on the L4 branch and is subject to separate integration and review.
 - **A hosted event save is two requests.** Saving or changing an event writes the
   event and then its notification, and PostgREST has no transaction across the two.
   If the second fails the event stays saved, the caller is told the feed missed it,
@@ -1051,7 +1049,7 @@ format (link, how it is used, whether it was called). Alternatives we considered
 are listed in `Plan.md` decision D7.
 
 Supabase (Postgres + REST / PostgREST) - the shared store for accounts, teams,
-events, attendance, announcements, event notifications, parent links and absence
+events, attendance, RSVP responses, announcements, event notifications, parent links and absence
 notices. Its routes were first verified against the real project on 2026-11-23
 when it had five tables: all five answered `200 []`, and `/rest/v1/` answered
 `401 Secret API key required`, which is the healthy answer there and proves
@@ -1397,6 +1395,8 @@ The following runs checked other lanes at their recorded branch heads. Both suit
 | L2, `977b912` | 120 tests, 0 failures | `FileAppDataAccessObject.java:205–208` in that branch removes former roster players' event records during `saveAttendanceRoster`. A one-record history became empty after correcting the current roster and reopening the store | Aidan should preserve existing event attendance for players outside the current edited roster and add a regression covering removal from a team |
 | L4, `d171e05` | 126 tests, 0 failures | `ViewRosterInteractor.java:53` throws for a team with no coach. `ManageRosterInteractor.java:52,59` and `AssignCoachInteractor.java:45` change the live `Team` before a failed persistence operation, so the running view changes while reopening restores the older roster | Aarav should handle an unassigned coach and stage team changes or restore them after a failed write, with tests comparing memory and reopened data |
 
+**L2 follow-up:** The historical attendance loss identified above has been resolved in PR #11 during the Issue #17 integration. Both stores now preserve attendance records for players outside the current roster, and this behaviour is covered by shared regression tests.
+
 The line references above identify those branch snapshots. Their source is separate from this branch's L5 implementation. The integrated application results above cover the current delivery branch. To repeat the offline check with cached dependencies, run `./gradlew --offline build installDist`. A live check is opt-in through `./gradlew --offline test -Pnetwork`.
 
 ## 10. Five-minute demo
@@ -1436,8 +1436,7 @@ For the weather step, use a network connection and an event within the 16-day wi
 ### Glossary
 
 - **Attendance record:** The actual outcome of one player's participation in one event, recorded by the assigned coach. Allowed values are `PRESENT`, `ABSENT`, and `EXCUSED`.
-- **RSVP:** A player's intention to attend a future event (`YES`, `NO`, or `MAYBE`). An RSVP is *not* an attendance record.
-- **Roster:** The usernames of the players currently assigned to a team.
+- **RSVP:** A player's intention to attend a future event (`YES` or `NO`). Legacy `MAYBE` responses remain supported by the persistence layer. An RSVP is *not* an attendance record.- **Roster:** The usernames of the players currently assigned to a team.
 - **Attendance history:** Past event attendance records for the currently authenticated player.
 - **Attendance rate:** Present / (Present + Absent); Excused does not contribute to the denominator. The team should ratify this policy if a different interpretation is expected.
 - **Performance notes:** Optional free-text `statsNotes` attached to an attendance record. Structured per-sport statistics are contingent on decision D1.
@@ -1510,7 +1509,7 @@ sequenceDiagram
 
 ### Outstanding decision
 
-Decision D1 is still not explicitly resolved in the uploaded project plan. This L2 implementation uses the existing free-text `statsNotes` for performance. The conditional `record_stats` use case (UC-C6) must not be marked complete unless the team selects structured statistics and approves its schema. Shared UI and DAO changes must be reconciled with the latest L1/L3/L4 branches before merge.
+Decision D1 is still not explicitly resolved in the uploaded project plan. This L2 implementation uses the existing free-text `statsNotes` for performance. The conditional `record_stats` use case (UC-C6) must not be marked complete unless the team selects structured statistics and approves its schema. L2 integration with the updated L1/L3 application and persistence layers is complete in PR #11. Final review and reconciliation with the L4 branch remain pending.
 
 ### Hosted database integration
 

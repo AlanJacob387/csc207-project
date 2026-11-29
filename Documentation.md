@@ -1511,3 +1511,22 @@ sequenceDiagram
 ### Outstanding decision
 
 Decision D1 is still not explicitly resolved in the uploaded project plan. This L2 implementation uses the existing free-text `statsNotes` for performance. The conditional `record_stats` use case (UC-C6) must not be marked complete unless the team selects structured statistics and approves its schema. Shared UI and DAO changes must be reconciled with the latest L1/L3/L4 branches before merge.
+
+### Hosted database integration
+
+The L2 use cases are supported by both `FileAppDataAccessObject` and `SupabaseAppDataAccessObject` through the shared `AppDataStore` interface.
+
+- Roster attendance is saved atomically using one bulk upsert request in the hosted store.
+- Historical attendance is preserved when players are removed from a team's current roster.
+- Attendance corrections update an existing record's status and performance notes.
+- RSVP responses are persisted independently of recorded attendance.
+- Attendance history and player statistics use the same persisted attendance records in both stores.
+- The local store returns defensive copies of mutable attendance records and restores its in-memory state when persistence fails.
+- Malformed RSVP data is handled by the existing file validation and quarantine mechanism.
+- The legacy `saveAttendance` method is retained for compatibility and delegates to the roster-saving operation.
+
+Shared L2 contract tests cover both persistence implementations, including failed roster saves, attendance corrections, historical record preservation, player-specific history, defensive copying and RSVP updates. Additional tests verify file reload behaviour, malformed RSVP recovery and single-request hosted roster writes.
+
+The full Gradle build passes. Manual integration testing against a personal Supabase project confirmed attendance recording, attendance correction, performance notes, RSVP updates, player statistics and persistence across application restarts.
+
+The shared Supabase project still requires the database owner to apply the updated schema and confirm compatibility before PR #11 is merged.

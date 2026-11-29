@@ -30,6 +30,12 @@ import use_case.view_event_details.ViewEventDetailsDataAccessInterface;
 import use_case.view_event_weather.ViewEventWeatherDataAccessInterface;
 import use_case.view_notifications.ViewNotificationsDataAccessInterface;
 import use_case.view_schedule.ViewScheduleDataAccessInterface;
+import use_case.record_attendance.RecordAttendanceDataAccessInterface;
+import use_case.edit_attendance.EditAttendanceDataAccessInterface;
+import use_case.rsvp.RsvpDataAccessInterface;
+import use_case.view_attendance_history.ViewAttendanceHistoryDataAccessInterface;
+import use_case.view_stats.ViewStatsDataAccessInterface;
+import use_case.list_available_events.ListAvailableEventsDataAccessInterface;
 
 /**
  * Everything the application needs from its store.
@@ -64,7 +70,13 @@ public interface AppDataStore extends
         ViewAbsenceNoticesDataAccessInterface,
         ViewNotificationsDataAccessInterface,
         ViewEventWeatherDataAccessInterface,
-        FlagRainRiskDataAccessInterface {
+        FlagRainRiskDataAccessInterface,
+        RecordAttendanceDataAccessInterface,
+        EditAttendanceDataAccessInterface,
+        RsvpDataAccessInterface,
+        ViewAttendanceHistoryDataAccessInterface,
+        ViewStatsDataAccessInterface,
+        ListAvailableEventsDataAccessInterface {
 
     /**
      * Saves a team, replacing the stored one with the same id.

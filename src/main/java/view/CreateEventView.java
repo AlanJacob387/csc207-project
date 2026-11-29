@@ -56,7 +56,7 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
             if (!game) { opponentField.setText(""); }
         });
 
-        final JButton createButton = new JButton("Create event");
+        final JButton createButton = new JButton("Create Event");
         createButton.setAlignmentX(LEFT_ALIGNMENT);
         createButton.addActionListener(e -> onCreate());
         form.add(createButton);

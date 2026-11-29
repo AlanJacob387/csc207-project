@@ -61,7 +61,7 @@ public final class MyStatsView extends JPanel {
         add(L2FormStyles.leftAligned(form), BorderLayout.CENTER);
 
         final Runnable load = () -> {
-            if (session.getRole() == entity.Role.PLAYER) {
+            if (session.getCurrentRole() == entity.Role.PLAYER) {
                 historyController.execute();
                 statsController.execute();
             }

@@ -1,10 +1,6 @@
 # Hosted database (Supabase)
 
-The app keeps accounts, teams, events, attendance, announcements, event
-notifications, parent links and absence notices in a
-Supabase Postgres database, reached over its REST API (PostgREST). The local
-JSON file is still used when no database is configured, so a fresh clone runs
-without any setup.
+The app keeps accounts, teams, events, attendance, RSVP responses, announcements, event notifications, parent links and absence notices in a Supabase Postgres database, reached over its REST API (PostgREST). The local JSON file is still used when no database is configured, so a fresh clone runs without any setup.
 
 ## 1. Create the project
 
@@ -66,14 +62,12 @@ Check that the tables exist independently of the REST layer:
 select table_schema, table_name
 from information_schema.tables
 where table_name in ('users', 'teams', 'events', 'attendance', 'announcements',
-                     'parent_links', 'absence_notices', 'event_notifications')
+                     'parent_links', 'absence_notices', 'event_notifications',
+                     'rsvps')
 order by table_name;
 ```
 
-Eight rows in `public` means the schema is there and only the REST cache or the
-Data API setting is behind. Add `and table_schema = 'public'` if you want to be
-strict: an unfiltered search also matches `auth.users`, which every Supabase
-project has, so nine rows is the healthy answer rather than a stray table.
+Nine rows in public means the schema is there and only the REST cache or the Data API setting is behind. Add and table_schema = 'public' if you want to be strict: an unfiltered search also matches auth.users, which every Supabase project has, so ten rows is the healthy answer rather than a stray table.
 
 
 Check that it worked:
@@ -137,6 +131,18 @@ A paused project does **not** silently switch the app to its local file: the app
 still opens on the sign-in page and shows `Could not reach the account store: …`
 there, because two people who believe they share data should not quietly diverge.
 Resume the project and the app works again.
+
+## Attendance, RSVP and player statistics
+
+Both the local JSON store and the hosted database support the L2 attendance, RSVP, attendance history and statistics use cases.
+
+Attendance records are identified by the composite key (`eventId`, `playerUsername`). Saving a roster performs a single bulk upsert in the hosted store and preserves historical attendance records for players no longer included in the current roster.
+
+Attendance corrections update the existing record's status and performance notes. RSVP responses are stored separately from actual attendance and use the same composite key. The database accepts YES, NO and legacy MAYBE responses, although the current application only allows players to submit YES or NO.
+
+Existing Supabase projects must apply the updated `schema.sql` before using these features. This must be done by the database owner through the SQL Editor; the application's publishable key cannot modify the schema.
+
+The L2 store contract tests verify consistent behaviour across both persistence implementations. Hosted integration has also been manually verified against a separate Supabase test project.
 
 ## Security notes
 

@@ -71,8 +71,8 @@ public final class RsvpView extends JPanel {
         add(L2FormStyles.leftAligned(form), BorderLayout.CENTER);
 
         final Runnable applyRole = () -> {
-            final boolean coach = session.getRole() == Role.COACH;
-            playerControls.setVisible(session.getRole() == Role.PLAYER);
+            final boolean coach = session.getCurrentRole() == Role.COACH;
+            playerControls.setVisible(session.getCurrentRole() == Role.PLAYER);
             responseHeading.setVisible(coach);
             responseScroll.setVisible(coach);
         };
@@ -88,7 +88,7 @@ public final class RsvpView extends JPanel {
         events.addActionListener(e -> {
             responses.setText("");
             final AvailableEvent selected = (AvailableEvent) events.getSelectedItem();
-            if (selected != null && session.getRole() == Role.COACH) {
+            if (selected != null && session.getCurrentRole() == Role.COACH) {
                 controller.execute(selected.getEventId(), null);
             }
         });

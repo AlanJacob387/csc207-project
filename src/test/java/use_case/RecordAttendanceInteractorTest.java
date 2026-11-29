@@ -93,6 +93,17 @@ public class RecordAttendanceInteractorTest {
         @Override public String getCurrentUsername() { return username; }
         @Override public void setCurrentUser(User user) { username = user.getUsername(); }
         @Override public void clearCurrentUser() { username = ""; }
+
+        @Override
+        public Role getCurrentRole() {
+            if ("coach".equals(username)) {
+                return Role.COACH;
+            }
+            if ("player".equals(username)) {
+                return Role.PLAYER;
+            }
+            return null;
+        }
     }
     private static final class Output implements RecordAttendanceOutputBoundary {
         String failure;

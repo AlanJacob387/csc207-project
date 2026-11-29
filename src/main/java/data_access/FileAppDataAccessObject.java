@@ -8,33 +8,31 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import entity.Announcement;
+import entity.AbsenceNotice;
 import entity.AttendanceRecord;
 import entity.Event;
+import entity.EventNotification;
+import entity.ParentPlayerLink;
 import entity.Role;
 import entity.RsvpRecord;
 import entity.Team;
 import entity.User;
-import use_case.create_event.CreateEventDataAccessInterface;
-import use_case.record_attendance.RecordAttendanceDataAccessInterface;
-import use_case.edit_attendance.EditAttendanceDataAccessInterface;
-import use_case.view_attendance_history.ViewAttendanceHistoryDataAccessInterface;
-import use_case.view_stats.ViewStatsDataAccessInterface;
-import use_case.rsvp.RsvpDataAccessInterface;
-import use_case.list_available_events.ListAvailableEventsDataAccessInterface;
-import use_case.login.LoginUserDataAccessInterface;
-import use_case.post_announcement.PostAnnouncementDataAccessInterface;
-import use_case.signup.SignupUserDataAccessInterface;
-import use_case.view_announcements.ViewAnnouncementsDataAccessInterface;
 
 /**
  * Local JSON store for users, teams, events, attendance and announcements.
@@ -44,21 +42,18 @@ import use_case.view_announcements.ViewAnnouncementsDataAccessInterface;
  * The file (and its folder) are created on the first write, so a fresh clone
  * runs with no setup. Pass a temporary path in tests.
  *
+ * A save writes the document first and only then records the change in memory,
+ * so a write that fails changes nothing: the caller can report the failure
+ * truthfully, and the change cannot reappear on the next successful write.
+ *
+ * A file that cannot be parsed is set aside as {@code <name>.corrupt-<timestamp>}
+ * and the store starts empty, so a damaged file costs the user a screen rather
+ * than the whole application; {@link #describe()} says what happened.
+ *
  * Default location: {@code data/app-data.json} relative to the working
  * directory (git-ignored).
  */
-public class FileAppDataAccessObject implements
-        LoginUserDataAccessInterface,
-        SignupUserDataAccessInterface,
-        CreateEventDataAccessInterface,
-        RecordAttendanceDataAccessInterface,
-        EditAttendanceDataAccessInterface,
-        ViewAttendanceHistoryDataAccessInterface,
-        ViewStatsDataAccessInterface,
-        RsvpDataAccessInterface,
-        ListAvailableEventsDataAccessInterface,
-        PostAnnouncementDataAccessInterface,
-        ViewAnnouncementsDataAccessInterface {
+public class FileAppDataAccessObject implements AppDataStore {
 
     /** Default store location, relative to the working directory. */
     public static final Path DEFAULT_PATH = Path.of("data", "app-data.json");
@@ -67,21 +62,46 @@ public class FileAppDataAccessObject implements
     private static final String TEAMS = "teams";
     private static final String EVENTS = "events";
     private static final String ATTENDANCE = "attendance";
-    private static final String ANNOUNCEMENTS = "announcements";
     private static final String RSVPS = "rsvps";
+    private static final String ANNOUNCEMENTS = "announcements";
+    private static final String PARENT_LINKS = "parentLinks";
+    private static final String ABSENCE_NOTICES = "absenceNotices";
+    private static final String EVENT_NOTIFICATIONS = "eventNotifications";
+
+    /** Suffix added to a store file that had to be set aside, then the timestamp. */
+    private static final String CORRUPT_SUFFIX = ".corrupt-";
 
     private final Path file;
+    private String loadNote = "";
+    private Path quarantined;
     private final Map<String, User> users = new LinkedHashMap<>();
     private final Map<String, Team> teams = new LinkedHashMap<>();
     private final Map<String, Event> events = new LinkedHashMap<>();
     private final List<AttendanceRecord> attendance = new ArrayList<>();
     private final List<RsvpRecord> rsvps = new ArrayList<>();
     private final Map<String, Announcement> announcements = new LinkedHashMap<>();
+    private final Map<List<String>, ParentPlayerLink> parentLinks = new LinkedHashMap<>();
+    private final Map<String, AbsenceNotice> absenceNotices = new LinkedHashMap<>();
+    private final Map<String, EventNotification> eventNotifications = new LinkedHashMap<>();
     private JSONObject storedDocument = new JSONObject();
 
     /** Creates a store at {@link #DEFAULT_PATH}. */
     public FileAppDataAccessObject() {
         this(DEFAULT_PATH);
+    }
+
+    @Override
+    public String describe() {
+        return "Local file: " + file + loadNote;
+    }
+
+    /**
+     * The file a damaged store was moved to, or null when the store loaded.
+     *
+     * @return the set-aside file, so a test or a support note can point at it
+     */
+    Path quarantinedFile() {
+        return quarantined;
     }
 
     /**
@@ -99,59 +119,98 @@ public class FileAppDataAccessObject implements
     // ------------------------------------------------------------------
 
     @Override
-    public User get(String username) {
+    public synchronized User get(String username) {
         return users.get(username);
     }
 
     @Override
-    public boolean existsByName(String username) {
+    public synchronized boolean existsByName(String username) {
         return users.containsKey(username);
     }
 
+    /**
+     * Saves a user, replacing any stored user with the same username. Like
+     * saveEvent, the user goes into the map before persist() and the previous
+     * state is put back if the write fails, so a failed password change never
+     * leaves the new password active in memory.
+     *
+     * @param user the user to save
+     * @throws UncheckedIOException if the user could not be written
+     */
     @Override
-    public void save(User user) {
-        users.put(user.getUsername(), user);
-        persist();
+    public synchronized void save(User user) {
+        final String username = user.getUsername();
+        final User previous = users.put(username, user);
+        try {
+            persist();
+        }
+        catch (RuntimeException ex) {
+            restore(users, username, previous);
+            throw ex;
+        }
     }
 
     /**
-     * Updates only the profile fields of a user, leaving the stored password
-     * untouched. Useful when credentials are kept somewhere else, such as a hosted store.
+     * Updates only the profile fields of a user, leaving the stored credential
+     * and the active flag untouched.
+     *
+     * The credential is copied as stored - it is already hashed - and an account
+     * that was deactivated stays deactivated. A username that is not stored yet
+     * becomes an active account.
      *
      * @param username    the user's username
      * @param displayName the name to display
      * @param role        the user's role
      */
-    public void saveProfile(String username, String displayName, Role role) {
+    public synchronized void saveProfile(String username, String displayName, Role role) {
         final User existing = users.get(username);
         final String password = existing == null ? "" : existing.getPassword();
-        users.put(username, new User(username, password, displayName, role));
-        persist();
+        final boolean active = existing == null || existing.isActive();
+        save(new User(username, password, displayName, role, active));
     }
 
     // ------------------------------------------------------------------
     // Events (Create Event use case)
     // ------------------------------------------------------------------
 
+    /**
+     * Saves an event, replacing any stored event with the same id. persist()
+     * writes whatever is in the map, so the event goes in first; if the write
+     * fails, the previous state is put back so memory still matches the file.
+     *
+     * @param event the event to save
+     * @throws UncheckedIOException if the event could not be written
+     */
     @Override
-    public void saveEvent(Event event) {
-        events.put(event.getEventId(), event);
-        persist();
+    public synchronized void saveEvent(Event event) {
+        final String eventId = event.getEventId();
+        final Event previous = events.get(eventId);
+        final EventNotification notification = notificationFor(previous, event);
+        events.put(eventId, copyEvent(event));
+        if (notification != null) {
+            eventNotifications.put(notification.getNotificationId(), notification);
+        }
+        try {
+            persist();
+        }
+        catch (RuntimeException ex) {
+            restore(events, eventId, previous);
+            if (notification != null) {
+                eventNotifications.remove(notification.getNotificationId());
+            }
+            throw ex;
+        }
     }
 
     @Override
-    public boolean teamExists(String teamId) {
+    public synchronized boolean teamExists(String teamId) {
         return teams.containsKey(teamId);
     }
 
-    /**
-     * Looks up an event.
-     *
-     * @param eventId the event id
-     * @return the event, or null if there is none
-     */
-    public Event getEvent(String eventId) {
-        return events.get(eventId);
+    @Override
+    public synchronized Event getEvent(String eventId) {
+        final Event event = events.get(eventId);
+        return event == null ? null : copyEvent(event);
     }
 
     /**
@@ -159,8 +218,106 @@ public class FileAppDataAccessObject implements
      *
      * @return a copy of the event list
      */
-    public List<Event> getAllEvents() {
-        return new ArrayList<>(events.values());
+    public synchronized List<Event> getAllEvents() {
+        return new ArrayList<>(events.values().stream().map(FileAppDataAccessObject::copyEvent).toList());
+    }
+
+    // ------------------------------------------------------------------
+    // Schedule (View Schedule use case)
+    // ------------------------------------------------------------------
+
+    @Override
+    public synchronized List<String> getTeamIdsForMember(String username) {
+        final List<String> teamIds = new ArrayList<>();
+        final User user = users.get(username);
+        if (user == null) {
+            return teamIds;
+        }
+        final List<String> children = user != null && user.getRole() == Role.PARENT
+                ? getLinkedPlayerUsernames(username) : List.of();
+        for (Team team : teams.values()) {
+            if (user.getRole() == Role.ADMIN
+                    || user.getRole() == Role.COACH && username.equals(team.getCoachUsername())
+                    || user.getRole() == Role.PLAYER && team.getPlayerUsernames().contains(username)
+                    || user.getRole() == Role.PARENT
+                        && children.stream().anyMatch(team.getPlayerUsernames()::contains)) {
+                teamIds.add(team.getTeamId());
+            }
+        }
+        return teamIds;
+    }
+
+    /** Grants event changes only while the stored account is this team's coach. */
+    @Override
+    public synchronized boolean canManageEvent(String username, String teamId) {
+        final User user = users.get(username);
+        final Team team = teams.get(teamId);
+        return user != null && user.getRole() == Role.COACH && team != null
+                && user.getUsername().equals(team.getCoachUsername());
+    }
+
+    @Override
+    public synchronized List<Event> getEventsForTeams(Collection<String> teamIds,
+                                         LocalDate from, LocalDate to) {
+        final List<Event> matches = new ArrayList<>();
+        for (Event event : events.values()) {
+            if (event.getDateTime() == null || !teamIds.contains(event.getTeamId())) {
+                continue;
+            }
+            final LocalDate date = event.getDateTime().toLocalDate();
+            if (!date.isBefore(from) && !date.isAfter(to)) {
+                matches.add(copyEvent(event));
+            }
+        }
+        return matches;
+    }
+
+    // ------------------------------------------------------------------
+    // Events list (Browse Events and Export Schedule use cases)
+    // ------------------------------------------------------------------
+
+    @Override
+    public synchronized List<Event> getEventsForTeams(Collection<String> teamIds) {
+        final List<Event> matches = new ArrayList<>();
+        for (Event event : events.values()) {
+            if (teamIds.contains(event.getTeamId())) {
+                matches.add(copyEvent(event));
+            }
+        }
+        return matches;
+    }
+
+    // ------------------------------------------------------------------
+    // Event details (View Event Details use case)
+    // ------------------------------------------------------------------
+
+    @Override
+    public synchronized String getTeamName(String teamId) {
+        final Team team = teams.get(teamId);
+        return team == null ? null : team.getName();
+    }
+
+    @Override
+    public synchronized String getCoachUsername(String teamId) {
+        final Team team = teams.get(teamId);
+        return team == null ? null : team.getCoachUsername();
+    }
+
+    // ------------------------------------------------------------------
+    // Event changes (Edit Event and Cancel Event use cases)
+    // ------------------------------------------------------------------
+
+    /**
+     * Replaces the stored event with the same id. persist() writes whatever is
+     * in the map, so the new event goes in first; if the write fails, the
+     * previous event is put back so memory still matches the file.
+     *
+     * @param updated the changed event
+     * @throws UncheckedIOException if the change could not be written
+     */
+    @Override
+    public synchronized void updateEvent(Event updated) {
+        saveEvent(updated);
     }
 
     // ------------------------------------------------------------------
@@ -172,9 +329,15 @@ public class FileAppDataAccessObject implements
      *
      * @param team the team to save
      */
-    public void saveTeam(Team team) {
-        teams.put(team.getTeamId(), team);
-        persist();
+    public synchronized void saveTeam(Team team) {
+        final Team previous = teams.put(team.getTeamId(), copyTeam(team));
+        try {
+            persist();
+        }
+        catch (RuntimeException ex) {
+            restore(teams, team.getTeamId(), previous);
+            throw ex;
+        }
     }
 
     /**
@@ -183,8 +346,9 @@ public class FileAppDataAccessObject implements
      * @param teamId the team id
      * @return the team, or null if there is none
      */
-    public Team getTeam(String teamId) {
-        return teams.get(teamId);
+    public synchronized Team getTeam(String teamId) {
+        final Team team = teams.get(teamId);
+        return team == null ? null : copyTeam(team);
     }
 
     /**
@@ -192,21 +356,58 @@ public class FileAppDataAccessObject implements
      *
      * @return a copy of the team list
      */
-    public List<Team> getAllTeams() {
-        return new ArrayList<>(teams.values());
+    public synchronized List<Team> getAllTeams() {
+        return new ArrayList<>(teams.values().stream().map(FileAppDataAccessObject::copyTeam).toList());
     }
 
     // ------------------------------------------------------------------
     // Attendance (Record Attendance use case)
     // ------------------------------------------------------------------
 
-    /** Atomically stores one event roster; no partially committed player updates. */
-    @Override
-    public void saveAttendanceRoster(String eventId, List<AttendanceRecord> records) {
+    /** Returns an independent copy of a mutable attendance record. */
+    private static AttendanceRecord copyAttendance(AttendanceRecord record) {
+        final AttendanceRecord copy = new AttendanceRecord(
+                record.getEventId(),
+                record.getPlayerUsername(),
+                record.getStatus());
+        copy.setStatsNotes(record.getStatsNotes());
+        return copy;
+    }
+
+    /** Saves one player's attendance record. */
+    public synchronized void saveAttendance(AttendanceRecord record) {
+        saveAttendanceRoster(record.getEventId(), List.of(record));
+    }
+
+    /** Saves a roster atomically while preserving historical attendance. */
+    public synchronized void saveAttendanceRoster(
+            String eventId, List<AttendanceRecord> records) {
+        final List<AttendanceRecord> copies = new ArrayList<>();
+        final java.util.Set<String> players = new java.util.HashSet<>();
+
+        for (AttendanceRecord record : records) {
+            if (!eventId.equals(record.getEventId())) {
+                throw new IllegalArgumentException(
+                        "Attendance record belongs to a different event.");
+            }
+            if (!players.add(record.getPlayerUsername())) {
+                throw new IllegalArgumentException(
+                        "Duplicate player in attendance roster.");
+            }
+            copies.add(copyAttendance(record));
+        }
+
+        if (copies.isEmpty()) {
+            return;
+        }
+
         final List<AttendanceRecord> previous = new ArrayList<>(attendance);
-        attendance.removeIf(record -> eventId.equals(record.getEventId()));
-        attendance.addAll(records);
+
         try {
+            attendance.removeIf(existing ->
+                    eventId.equals(existing.getEventId())
+                            && players.contains(existing.getPlayerUsername()));
+            attendance.addAll(copies);
             persist();
         }
         catch (RuntimeException ex) {
@@ -216,94 +417,83 @@ public class FileAppDataAccessObject implements
         }
     }
 
-    /**
-     * Saves one player's attendance for one event, replacing any earlier record
-     * for the same player and event.
-     *
-     * @param record the record to save
-     */
-    public void saveAttendance(AttendanceRecord record) {
-        attendance.removeIf(existing ->
-                existing.getEventId().equals(record.getEventId())
-                        && existing.getPlayerUsername().equals(record.getPlayerUsername()));
-        attendance.add(record);
-        persist();
-    }
-
-    /**
-     * Returns every attendance record stored for an event.
-     *
-     * @param eventId the event id
-     * @return the matching records
-     */
-    public List<AttendanceRecord> getAttendanceFor(String eventId) {
+    /** Returns independent copies of an event's attendance records. */
+    public synchronized List<AttendanceRecord> getAttendanceFor(String eventId) {
         final List<AttendanceRecord> matches = new ArrayList<>();
+
         for (AttendanceRecord record : attendance) {
             if (record.getEventId().equals(eventId)) {
-                matches.add(record);
+                matches.add(copyAttendance(record));
             }
         }
         return matches;
     }
 
-    /** Look up exactly one previously saved attendance record. */
-    @Override
-    public AttendanceRecord getAttendanceRecord(String eventId, String username) {
+    /** Retrieves one player's attendance for an event. */
+    public synchronized AttendanceRecord getAttendanceRecord(
+            String eventId, String username) {
         for (AttendanceRecord record : attendance) {
             if (record.getEventId().equals(eventId)
                     && record.getPlayerUsername().equals(username)) {
-                return record;
+                return copyAttendance(record);
             }
         }
         return null;
     }
 
-    /** Return only this player's attendance; the interactor enforces authorization. */
-    @Override
-    public List<AttendanceRecord> getAttendanceForPlayer(String username) {
-        final List<AttendanceRecord> results = new ArrayList<>();
+    /** Retrieves a player's complete attendance history. */
+    public synchronized List<AttendanceRecord> getAttendanceForPlayer(
+            String username) {
+        final List<AttendanceRecord> matches = new ArrayList<>();
+
         for (AttendanceRecord record : attendance) {
-            if (record.getPlayerUsername().equals(username)) { results.add(record); }
+            if (record.getPlayerUsername().equals(username)) {
+                matches.add(copyAttendance(record));
+            }
         }
-        return results;
+        return matches;
     }
 
-    /** Replace one existing attendance record while retaining rollback on write failure. */
-    @Override
-    public void updateAttendanceRecord(AttendanceRecord updated) {
-        final AttendanceRecord old = getAttendanceRecord(updated.getEventId(), updated.getPlayerUsername());
-        if (old == null) { throw new IllegalStateException("Attendance record does not exist."); }
-        final List<AttendanceRecord> previous = new ArrayList<>(attendance);
-        attendance.remove(old);
-        attendance.add(updated);
-        try { persist(); }
-        catch (RuntimeException ex) {
-            attendance.clear(); attendance.addAll(previous);
-            throw ex;
+    /** Updates an existing attendance record. */
+    public synchronized void updateAttendanceRecord(AttendanceRecord updated) {
+        if (getAttendanceRecord(updated.getEventId(),
+                updated.getPlayerUsername()) == null) {
+            throw new IllegalStateException(
+                    "Attendance record does not exist.");
         }
+
+        saveAttendance(updated);
     }
 
-    /** Replace one player's RSVP, preserving the earlier response if writing fails. */
-    @Override
-    public void saveRsvp(RsvpRecord record) {
+    /** Saves or replaces a player's RSVP. */
+    public synchronized void saveRsvp(RsvpRecord record) {
         final List<RsvpRecord> previous = new ArrayList<>(rsvps);
-        rsvps.removeIf(old -> old.getEventId().equals(record.getEventId())
-                && old.getPlayerUsername().equals(record.getPlayerUsername()));
-        rsvps.add(record);
-        try { persist(); }
+
+        try {
+            rsvps.removeIf(existing ->
+                    existing.getEventId().equals(record.getEventId())
+                            && existing.getPlayerUsername()
+                                    .equals(record.getPlayerUsername()));
+            rsvps.add(record);
+            persist();
+        }
         catch (RuntimeException ex) {
-            rsvps.clear(); rsvps.addAll(previous);
+            rsvps.clear();
+            rsvps.addAll(previous);
             throw ex;
         }
     }
 
-    @Override
-    public List<RsvpRecord> getRsvpsForEvent(String eventId) {
-        final List<RsvpRecord> results = new ArrayList<>();
+    /** Returns all RSVP responses for an event. */
+    public synchronized List<RsvpRecord> getRsvpsForEvent(String eventId) {
+        final List<RsvpRecord> matches = new ArrayList<>();
+
         for (RsvpRecord record : rsvps) {
-            if (record.getEventId().equals(eventId)) { results.add(record); }
+            if (record.getEventId().equals(eventId)) {
+                matches.add(record);
+            }
         }
-        return results;
+        return matches;
     }
 
     // ------------------------------------------------------------------
@@ -312,20 +502,24 @@ public class FileAppDataAccessObject implements
 
     /** Saves a new announcement without replacing an existing announcement. */
     @Override
-    public void saveAnnouncement(Announcement announcement) {
+    public synchronized void saveAnnouncement(Announcement announcement) {
         final String announcementId = announcement.getAnnouncementId();
         if (announcements.containsKey(announcementId)) {
             throw new IllegalStateException("An announcement already exists with id " + announcementId);
         }
-        final Map<String, Announcement> updated = new LinkedHashMap<>(announcements);
-        updated.put(announcementId, announcement);
-        persist(updated);
         announcements.put(announcementId, announcement);
+        try {
+            persist();
+        }
+        catch (RuntimeException ex) {
+            announcements.remove(announcementId);
+            throw ex;
+        }
     }
 
     /** Returns a separate list containing only the requested team's announcements. */
     @Override
-    public List<Announcement> getAnnouncementsForTeam(String teamId) {
+    public synchronized List<Announcement> getAnnouncementsForTeam(String teamId) {
         final List<Announcement> matches = new ArrayList<>();
         for (Announcement announcement : announcements.values()) {
             if (announcement.getTeamId().equals(teamId)) {
@@ -333,6 +527,171 @@ public class FileAppDataAccessObject implements
             }
         }
         return matches;
+    }
+
+    // ------------------------------------------------------------------
+    // Parent access and communication
+    // ------------------------------------------------------------------
+
+    /** Returns account choices for the authorized parent-link use case. */
+    public synchronized List<User> getAllUsers() {
+        return new ArrayList<>(users.values());
+    }
+
+    /** Returns a snapshot of the administrator-maintained family links. */
+    public synchronized List<ParentPlayerLink> getParentPlayerLinks() {
+        return new ArrayList<>(parentLinks.values());
+    }
+
+    /** Returns only the players explicitly linked to this parent. */
+    public synchronized List<String> getLinkedPlayerUsernames(String parentUsername) {
+        return parentLinks.values().stream()
+                .filter(link -> link.getParentUsername().equals(parentUsername))
+                .map(ParentPlayerLink::getPlayerUsername).toList();
+    }
+
+    /** Adds a family link only after its complete store has been written. */
+    public synchronized void saveParentPlayerLink(ParentPlayerLink link) {
+        final List<String> key = List.of(link.getParentUsername(), link.getPlayerUsername());
+        if (parentLinks.containsKey(key)) {
+            return;
+        }
+        parentLinks.put(key, link);
+        try {
+            persist();
+        }
+        catch (RuntimeException ex) {
+            parentLinks.remove(key);
+            throw ex;
+        }
+    }
+
+    /** Revokes one explicit link while preserving other family members. */
+    public synchronized void deleteParentPlayerLink(String parentUsername, String playerUsername) {
+        final List<String> key = List.of(parentUsername, playerUsername);
+        final ParentPlayerLink previous = parentLinks.remove(key);
+        if (previous == null) {
+            return;
+        }
+        try {
+            persist();
+        }
+        catch (RuntimeException ex) {
+            parentLinks.put(key, previous);
+            throw ex;
+        }
+    }
+
+    /** Returns notices for the use case to scope to the current parent or coach. */
+    public synchronized List<AbsenceNotice> getAbsenceNotices() {
+        return new ArrayList<>(absenceNotices.values());
+    }
+
+    /** Updates a parent's own notice for the same child and event. */
+    public synchronized void saveAbsenceNotice(AbsenceNotice notice) {
+        final AbsenceNotice previous = absenceNotices.get(notice.getNoticeId());
+        if (previous != null && !sameNotice(previous, notice)) {
+            throw new IllegalStateException("That notice identifier belongs to a different absence.");
+        }
+        for (AbsenceNotice stored : absenceNotices.values()) {
+            if (!stored.getNoticeId().equals(notice.getNoticeId()) && sameNotice(stored, notice)) {
+                throw new IllegalStateException("A notice already exists for this parent, child and event.");
+            }
+        }
+        absenceNotices.put(notice.getNoticeId(), notice);
+        try {
+            persist();
+        }
+        catch (RuntimeException ex) {
+            restore(absenceNotices, notice.getNoticeId(), previous);
+            throw ex;
+        }
+    }
+
+    /** Returns the durable event-change history for authorized feed readers. */
+    public synchronized List<EventNotification> getEventNotifications() {
+        return new ArrayList<>(eventNotifications.values());
+    }
+
+    private static boolean sameNotice(AbsenceNotice first, AbsenceNotice second) {
+        return first.getParentUsername().equals(second.getParentUsername())
+                && first.getPlayerUsername().equals(second.getPlayerUsername())
+                && first.getEventId().equals(second.getEventId());
+    }
+
+    private static Event copyEvent(Event event) {
+        final Event copy = new Event(event.getEventId(), event.getTeamId(), event.getType(),
+                event.getDateTime(), event.getLocation(), event.getOpponent());
+        if (event.isCancelled()) {
+            copy.cancel();
+        }
+        return copy;
+    }
+
+    private static Team copyTeam(Team team) {
+        final Team copy = new Team(team.getTeamId(), team.getName(), team.getSport(), team.getCoachUsername());
+        for (String player : team.getPlayerUsernames()) {
+            copy.addPlayer(player);
+        }
+        return copy;
+    }
+
+    /** Distinguishes a new store from any existing accounts, records or extension data. */
+    public synchronized boolean isEmpty() {
+        return storedDocument.isEmpty() && users.isEmpty() && teams.isEmpty() && events.isEmpty()
+                && attendance.isEmpty() && rsvps.isEmpty() && announcements.isEmpty() && parentLinks.isEmpty()
+                && absenceNotices.isEmpty() && eventNotifications.isEmpty();
+    }
+
+    /** Creates the complete demo in one durable write, and leaves existing stores intact. */
+    public synchronized boolean initializeDemoData(List<User> demoUsers, List<Team> demoTeams,
+                                                   List<Event> demoEvents, List<ParentPlayerLink> demoLinks,
+                                                   List<Announcement> demoAnnouncements,
+                                                   List<AbsenceNotice> demoNotices) {
+        if (!isEmpty()) {
+            return false;
+        }
+        try {
+            demoUsers.forEach(user -> users.put(user.getUsername(), user));
+            demoTeams.forEach(team -> teams.put(team.getTeamId(), copyTeam(team)));
+            demoLinks.forEach(link -> parentLinks.put(
+                    List.of(link.getParentUsername(), link.getPlayerUsername()), link));
+            demoAnnouncements.forEach(announcement -> announcements.put(announcement.getAnnouncementId(), announcement));
+            demoNotices.forEach(notice -> absenceNotices.put(notice.getNoticeId(), notice));
+            for (Event event : demoEvents) {
+                final EventNotification notification = notificationFor(null, event);
+                events.put(event.getEventId(), copyEvent(event));
+                eventNotifications.put(notification.getNotificationId(), notification);
+            }
+            persist();
+            return true;
+        }
+        catch (RuntimeException ex) {
+            users.clear();
+            teams.clear();
+            events.clear();
+            parentLinks.clear();
+            announcements.clear();
+            absenceNotices.clear();
+            eventNotifications.clear();
+            throw ex;
+        }
+    }
+
+    private EventNotification notificationFor(Event previous, Event current) {
+        final Team team = teams.get(current.getTeamId());
+        return EventChangeNotifications.between(previous, current,
+                team == null ? current.getTeamId() : team.getName());
+    }
+
+    /** Restores the original entry when a durable write fails. */
+    private static <K, V> void restore(Map<K, V> map, K key, V previous) {
+        if (previous == null) {
+            map.remove(key);
+        }
+        else {
+            map.put(key, previous);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -375,38 +734,132 @@ public class FileAppDataAccessObject implements
                         attendanceJson.getJSONObject(i)));
             }
 
+            final JSONArray rsvpJson = arrayOrEmpty(root, RSVPS);
+            for (int i = 0; i < rsvpJson.length(); i++) {
+                final JSONObject row = rsvpJson.getJSONObject(i);
+                final RsvpRecord record = new RsvpRecord(
+                        row.getString("eventId"),
+                        row.getString("playerUsername"),
+                        RsvpRecord.Response.valueOf(row.getString("response")));
+
+                if (rsvps.stream().anyMatch(existing ->
+                        existing.getEventId().equals(record.getEventId())
+                                && existing.getPlayerUsername()
+                                        .equals(record.getPlayerUsername()))) {
+                    throw new InvalidStoreException(
+                            "Duplicate RSVP in " + file);
+                }
+
+                rsvps.add(record);
+            }
+
             final JSONArray announcementsJson = arrayOrEmpty(root, ANNOUNCEMENTS);
             for (int i = 0; i < announcementsJson.length(); i++) {
                 final Announcement announcement = EntityJsonMapper.announcementFromJson(
                         announcementsJson.getJSONObject(i));
                 if (announcements.putIfAbsent(announcement.getAnnouncementId(), announcement) != null) {
-                    throw new IllegalStateException("Duplicate announcement id in " + file);
+                    throw new InvalidStoreException("Duplicate announcement id in " + file);
                 }
             }
-            final JSONArray rsvpJson = arrayOrEmpty(root, RSVPS);
-            for (int i = 0; i < rsvpJson.length(); i++) {
-                final JSONObject record = rsvpJson.getJSONObject(i);
-                rsvps.add(new RsvpRecord(record.getString("eventId"),
-                        record.getString("playerUsername"),
-                        RsvpRecord.Response.valueOf(record.getString("response"))));
+            final JSONArray linksJson = arrayOrEmpty(root, PARENT_LINKS);
+            for (int i = 0; i < linksJson.length(); i++) {
+                final ParentPlayerLink link = EntityJsonMapper.parentPlayerLinkFromJson(linksJson.getJSONObject(i));
+                final List<String> key = List.of(link.getParentUsername(), link.getPlayerUsername());
+                if (parentLinks.putIfAbsent(key, link) != null) {
+                    throw new InvalidStoreException("Duplicate parent-player link in " + file);
+                }
+            }
+            final JSONArray noticesJson = arrayOrEmpty(root, ABSENCE_NOTICES);
+            for (int i = 0; i < noticesJson.length(); i++) {
+                final AbsenceNotice notice = EntityJsonMapper.absenceNoticeFromJson(noticesJson.getJSONObject(i));
+                if (absenceNotices.values().stream().anyMatch(existing -> sameNotice(existing, notice))) {
+                    throw new InvalidStoreException("Duplicate absence for the same parent, child and event in " + file);
+                }
+                if (absenceNotices.putIfAbsent(notice.getNoticeId(), notice) != null) {
+                    throw new InvalidStoreException("Duplicate absence notice in " + file);
+                }
+            }
+            final JSONArray notificationsJson = arrayOrEmpty(root, EVENT_NOTIFICATIONS);
+            for (int i = 0; i < notificationsJson.length(); i++) {
+                final EventNotification notification = EntityJsonMapper.eventNotificationFromJson(
+                        notificationsJson.getJSONObject(i));
+                if (eventNotifications.putIfAbsent(notification.getNotificationId(), notification) != null) {
+                    throw new InvalidStoreException("Duplicate notification in " + file);
+                }
             }
             storedDocument = root;
         }
         catch (IOException ex) {
             throw new UncheckedIOException("Could not read app data from " + file, ex);
         }
-        catch (JSONException | IllegalArgumentException | DateTimeException ex) {
-            throw new IllegalStateException("App data file has an invalid format: " + file, ex);
+        catch (JSONException | IllegalArgumentException | DateTimeException
+                | InvalidStoreException ex) {
+            // A file the app cannot load must not stop it starting: keep the file,
+            // begin empty and say what happened on the sign-in page.
+            quarantine();
         }
     }
 
-    /** Writes the whole store back to disk, creating folders if needed. */
-    private void persist() {
-        persist(announcements);
+    /** Marks a store file the app cannot load, so the whole file is set aside. */
+    private static final class InvalidStoreException extends IllegalStateException {
+
+        private static final long serialVersionUID = 1L;
+
+        InvalidStoreException(String message) {
+            super(message);
+        }
     }
 
-    /** Writes a staged announcement collection alongside the current legacy data. */
-    private void persist(Map<String, Announcement> announcementsToPersist) {
+    /**
+     * Moves a store file that cannot be parsed beside itself, so the original bytes
+     * survive and the app can start with an empty store. The name carries a
+     * timestamp, so a second rescue never overwrites the first.
+     */
+    private void quarantine() {
+        // Nothing may survive a failed load: a half-filled store would let the next
+        // save rewrite the file without the sections that failed to parse.
+        users.clear();
+        teams.clear();
+        events.clear();
+        attendance.clear();
+        rsvps.clear();
+        announcements.clear();
+        parentLinks.clear();
+        absenceNotices.clear();
+        eventNotifications.clear();
+        storedDocument = new JSONObject();
+
+        final Path target = file.toAbsolutePath();
+        final String stamp = LocalDateTime.now()
+                .format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        Path kept = target.resolveSibling(target.getFileName() + CORRUPT_SUFFIX + stamp);
+        int attempt = 1;
+        while (Files.exists(kept)) {
+            kept = target.resolveSibling(target.getFileName() + CORRUPT_SUFFIX + stamp
+                    + "-" + attempt++);
+        }
+        try {
+            Files.move(target, kept);
+            quarantined = kept;
+            loadNote = " (previous file was unreadable; kept as " + kept.getFileName() + ")";
+        }
+        catch (IOException ex) {
+            loadNote = " (previous file was unreadable and could not be kept: "
+                    + ex.getMessage() + ")";
+            System.err.println(loadNote.trim());
+        }
+    }
+
+    /**
+     * Writes the whole store back to disk, creating folders if needed, and only
+     * then records it as what the next write starts from.
+     *
+     * Every saver puts its change into memory first and puts the previous state
+     * back if this throws, so a write that fails leaves the store exactly as it
+     * was: nothing is readable that could not be saved, and the next save cannot
+     * write a change the user was told had failed. Callers are synchronized.
+     */
+    private void persist() {
         final JSONObject root = new JSONObject(storedDocument.toString());
 
         final JSONArray usersJson = new JSONArray();
@@ -434,20 +887,44 @@ public class FileAppDataAccessObject implements
         }
         root.put(ATTENDANCE, attendanceJson);
 
+        final JSONArray rsvpJson = new JSONArray();
+        for (RsvpRecord record : rsvps) {
+            final JSONObject row = new JSONObject()
+                    .put("eventId", record.getEventId())
+                    .put("playerUsername", record.getPlayerUsername())
+                    .put("response", record.getResponse().name());
+
+            rsvpJson.put(withStoredFields(
+                    RSVPS, row, "eventId", "playerUsername"));
+        }
+        root.put(RSVPS, rsvpJson);
+
         final JSONArray announcementsJson = new JSONArray();
-        for (Announcement announcement : announcementsToPersist.values()) {
+        for (Announcement announcement : announcements.values()) {
             announcementsJson.put(withStoredFields(ANNOUNCEMENTS, EntityJsonMapper.toJson(announcement),
                     "announcementId"));
         }
         root.put(ANNOUNCEMENTS, announcementsJson);
 
-        final JSONArray rsvpJson = new JSONArray();
-        for (RsvpRecord record : rsvps) {
-            rsvpJson.put(new JSONObject().put("eventId", record.getEventId())
-                    .put("playerUsername", record.getPlayerUsername())
-                    .put("response", record.getResponse().name()));
+        final JSONArray linksJson = new JSONArray();
+        for (ParentPlayerLink link : parentLinks.values()) {
+            linksJson.put(withStoredFields(PARENT_LINKS, EntityJsonMapper.toJson(link),
+                    "parentUsername", "playerUsername"));
         }
-        root.put(RSVPS, rsvpJson);
+        root.put(PARENT_LINKS, linksJson);
+
+        final JSONArray noticesJson = new JSONArray();
+        for (AbsenceNotice notice : absenceNotices.values()) {
+            noticesJson.put(withStoredFields(ABSENCE_NOTICES, EntityJsonMapper.toJson(notice), "noticeId"));
+        }
+        root.put(ABSENCE_NOTICES, noticesJson);
+
+        final JSONArray notificationsJson = new JSONArray();
+        for (EventNotification notification : eventNotifications.values()) {
+            notificationsJson.put(withStoredFields(EVENT_NOTIFICATIONS, EntityJsonMapper.toJson(notification),
+                    "notificationId"));
+        }
+        root.put(EVENT_NOTIFICATIONS, notificationsJson);
 
         try {
             writeAtomically(root.toString(2));

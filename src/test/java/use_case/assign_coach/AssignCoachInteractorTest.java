@@ -77,6 +77,26 @@ class AssignCoachInteractorTest {
     }
 
     @Test
+    void deactivatedCoachIsRejected() {
+        store.users.put("coach2", new User("coach2", "pw", "Coach Two", Role.COACH, false));
+
+        interactor.execute(new AssignCoachInputData("admin1", "t1", "coach2"));
+
+        assertEquals("That coach account is deactivated.", presenter.error);
+        assertEquals("coach1", store.teams.get("t1").getCoachUsername());
+    }
+
+    @Test
+    void deactivatedAdminIsRejected() {
+        store.users.put("admin1", new User("admin1", "pw", "Ada Admin", Role.ADMIN, false));
+
+        interactor.execute(new AssignCoachInputData("admin1", "t1", "coach2"));
+
+        assertEquals("Only an admin can assign coaches.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
     void blankInputIsRejected() {
         interactor.execute(new AssignCoachInputData("admin1", "t1", " "));
 

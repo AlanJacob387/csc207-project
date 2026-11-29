@@ -25,7 +25,7 @@ public class RemovePlayerInteractor implements RemovePlayerInputBoundary {
         }
 
         final User user = dataAccess.get(inputData.getUsername());
-        if (user == null || user.getRole() != Role.ADMIN) {
+        if (user == null || !user.isActive() || user.getRole() != Role.ADMIN) {
             presenter.prepareFailView("Only an admin can change a roster.");
             return;
         }

@@ -70,6 +70,16 @@ class RemovePlayerInteractorTest {
     }
 
     @Test
+    void deactivatedAdminIsRejected() {
+        store.users.put("admin1", new User("admin1", "pw", "Ada Admin", Role.ADMIN, false));
+
+        interactor.execute(new RemovePlayerInputData("admin1", "t1", "player1"));
+
+        assertEquals("Only an admin can change a roster.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
     void blankInputIsRejected() {
         interactor.execute(new RemovePlayerInputData("admin1", "t1", " "));
 

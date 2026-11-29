@@ -25,7 +25,7 @@ public class AddPlayerInteractor implements AddPlayerInputBoundary {
         }
 
         final User user = dataAccess.get(inputData.getUsername());
-        if (user == null || user.getRole() != Role.ADMIN) {
+        if (user == null || !user.isActive() || user.getRole() != Role.ADMIN) {
             presenter.prepareFailView("Only an admin can change a roster.");
             return;
         }
@@ -40,6 +40,10 @@ public class AddPlayerInteractor implements AddPlayerInputBoundary {
         final User player = dataAccess.get(playerUsername);
         if (player == null || player.getRole() != Role.PLAYER) {
             presenter.prepareFailView("That user is not a player.");
+            return;
+        }
+        if (!player.isActive()) {
+            presenter.prepareFailView("That player account is deactivated.");
             return;
         }
         if (team.getPlayerUsernames().contains(playerUsername)) {

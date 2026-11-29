@@ -62,6 +62,16 @@ class CreateTeamInteractorTest {
     }
 
     @Test
+    void deactivatedAdminIsRejected() {
+        store.users.put("admin1", new User("admin1", "pw", "Ada Admin", Role.ADMIN, false));
+
+        interactor.execute(new CreateTeamInputData("admin1", "t1", "Raptors", "Basketball"));
+
+        assertEquals("Only an admin can create teams.", presenter.error);
+        assertTrue(store.teams.isEmpty());
+    }
+
+    @Test
     void blankDetailsAreRejected() {
         interactor.execute(new CreateTeamInputData("admin1", "t1", "  ", "Basketball"));
 

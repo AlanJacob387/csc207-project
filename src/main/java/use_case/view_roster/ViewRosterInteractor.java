@@ -39,10 +39,11 @@ public class ViewRosterInteractor implements ViewRosterInputBoundary {
         final List<Person> players = new ArrayList<>();
         for (User account : dataAccess.getAllUsers()) {
             usersByName.put(account.getUsername(), account);
-            if (isAdmin && account.getRole() == Role.COACH) {
+            // Deactivated accounts stay readable by name but are not offered in the dropdowns.
+            if (isAdmin && account.isActive() && account.getRole() == Role.COACH) {
                 coaches.add(toPerson(account.getUsername(), usersByName));
             }
-            if (isAdmin && account.getRole() == Role.PLAYER) {
+            if (isAdmin && account.isActive() && account.getRole() == Role.PLAYER) {
                 players.add(toPerson(account.getUsername(), usersByName));
             }
         }

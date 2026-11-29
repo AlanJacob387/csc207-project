@@ -26,7 +26,7 @@ public class CreateTeamInteractor implements CreateTeamInputBoundary {
         }
 
         final User user = dataAccess.get(inputData.getUsername());
-        if (user == null || user.getRole() != Role.ADMIN) {
+        if (user == null || !user.isActive() || user.getRole() != Role.ADMIN) {
             presenter.prepareFailView("Only an admin can create teams.");
             return;
         }

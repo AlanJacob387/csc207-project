@@ -21,12 +21,12 @@ public final class ViewRosterOutputData {
         return teams;
     }
 
-    /** Every coach account, for the admin's coach dropdown. */
+    /** Every active coach account, for the admin's coach dropdown. */
     public List<Person> getCoaches() {
         return coaches;
     }
 
-    /** Every player account, for the admin's add player dropdown. */
+    /** Every active player account, for the admin's add player dropdown. */
     public List<Person> getPlayers() {
         return players;
     }

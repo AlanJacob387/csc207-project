@@ -25,7 +25,7 @@ public class AssignCoachInteractor implements AssignCoachInputBoundary {
         }
 
         final User user = dataAccess.get(inputData.getUsername());
-        if (user == null || user.getRole() != Role.ADMIN) {
+        if (user == null || !user.isActive() || user.getRole() != Role.ADMIN) {
             presenter.prepareFailView("Only an admin can assign coaches.");
             return;
         }
@@ -39,6 +39,10 @@ public class AssignCoachInteractor implements AssignCoachInputBoundary {
         final User coach = dataAccess.get(inputData.getCoachUsername().trim());
         if (coach == null || coach.getRole() != Role.COACH) {
             presenter.prepareFailView("That user is not a coach.");
+            return;
+        }
+        if (!coach.isActive()) {
+            presenter.prepareFailView("That coach account is deactivated.");
             return;
         }
 

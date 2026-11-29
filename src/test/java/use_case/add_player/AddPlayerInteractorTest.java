@@ -80,6 +80,26 @@ class AddPlayerInteractorTest {
     }
 
     @Test
+    void deactivatedPlayerIsRejected() {
+        store.users.put("player2", new User("player2", "pw", "Max Player", Role.PLAYER, false));
+
+        interactor.execute(new AddPlayerInputData("admin1", "t1", "player2"));
+
+        assertEquals("That player account is deactivated.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
+    void deactivatedAdminIsRejected() {
+        store.users.put("admin1", new User("admin1", "pw", "Ada Admin", Role.ADMIN, false));
+
+        interactor.execute(new AddPlayerInputData("admin1", "t1", "player2"));
+
+        assertEquals("Only an admin can change a roster.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
     void blankInputIsRejected() {
         interactor.execute(new AddPlayerInputData("admin1", "", "player2"));
 

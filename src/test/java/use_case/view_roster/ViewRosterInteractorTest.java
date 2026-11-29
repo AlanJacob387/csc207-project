@@ -67,6 +67,18 @@ class ViewRosterInteractorTest {
     }
 
     @Test
+    void deactivatedAccountsAreLeftOutOfTheDropdownsButStillNamedOnTheRoster() {
+        store.add(new User("coach3", "pw", "Coach Three", Role.COACH, false));
+        store.add(new User("player1", "pw", "Pat Player", Role.PLAYER, false));
+
+        interactor.execute(new ViewRosterInputData("admin1"));
+
+        assertEquals(List.of("coach1"), usernames(presenter.success.getCoaches()));
+        assertEquals(List.of("player2"), usernames(presenter.success.getPlayers()));
+        assertEquals("Pat Player", presenter.success.getTeams().get(0).getPlayers().get(0).getDisplayName());
+    }
+
+    @Test
     void coachSeesOnlyTheirTeamsAndNoAccountLists() {
         interactor.execute(new ViewRosterInputData("coach1"));
 

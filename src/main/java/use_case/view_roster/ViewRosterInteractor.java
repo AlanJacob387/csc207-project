@@ -50,8 +50,10 @@ public class ViewRosterInteractor implements ViewRosterInputBoundary {
         final List<TeamRoster> visible = new ArrayList<>();
         for (Team team : dataAccess.getAllTeams()) {
             if (isAdmin || user.getUsername().equals(team.getCoachUsername())) {
-                final Person coach = team.getCoachUsername().isEmpty()
-                        ? null : toPerson(team.getCoachUsername(), usersByName);
+                // Older local files store "no coach" as an empty string; newer teams use null.
+                final String coachUsername = team.getCoachUsername();
+                final Person coach = coachUsername == null || coachUsername.isEmpty()
+                        ? null : toPerson(coachUsername, usersByName);
                 final List<Person> teamPlayers = new ArrayList<>();
                 for (String playerUsername : team.getPlayerUsernames()) {
                     teamPlayers.add(toPerson(playerUsername, usersByName));

@@ -37,8 +37,9 @@ public class CreateTeamInteractor implements CreateTeamInputBoundary {
             return;
         }
 
+        // No coach yet: null, which the hosted store keeps as an empty coach column.
         final Team team = new Team(teamId, inputData.getName().trim(),
-                inputData.getSport().trim(), "");
+                inputData.getSport().trim(), null);
         try {
             dataAccess.saveTeam(team);
         }

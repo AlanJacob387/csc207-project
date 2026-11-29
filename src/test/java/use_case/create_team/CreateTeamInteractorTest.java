@@ -39,7 +39,7 @@ class CreateTeamInteractorTest {
         final Team saved = store.teams.get("u12-raptors");
         assertEquals("Raptors", saved.getName());
         assertEquals("Basketball", saved.getSport());
-        assertEquals("", saved.getCoachUsername());
+        assertNull(saved.getCoachUsername());
         assertTrue(saved.getPlayerUsernames().isEmpty());
         assertEquals("u12-raptors", presenter.success.getTeamId());
         assertEquals("Raptors", presenter.success.getName());

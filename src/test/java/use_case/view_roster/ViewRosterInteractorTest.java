@@ -35,7 +35,7 @@ class ViewRosterInteractorTest {
         final Team raptors = new Team("t1", "Raptors", "Basketball", "coach1");
         raptors.addPlayer("player1");
         store.teams.add(raptors);
-        store.teams.add(new Team("t2", "Lions", "Soccer", ""));
+        store.teams.add(new Team("t2", "Lions", "Soccer", null));
         presenter = new RecordingPresenter();
         interactor = new ViewRosterInteractor(store, presenter);
     }
@@ -94,6 +94,15 @@ class ViewRosterInteractorTest {
         final Person gone = presenter.success.getTeams().get(0).getPlayers().get(1);
         assertEquals("gone", gone.getUsername());
         assertEquals("gone", gone.getDisplayName());
+    }
+
+    @Test
+    void teamSavedWithAnEmptyCoachFromAnOlderFileShowsNoCoach() {
+        store.teams.add(new Team("t3", "Hawks", "Hockey", ""));
+
+        interactor.execute(new ViewRosterInputData("admin1"));
+
+        assertNull(presenter.success.getTeams().get(2).getCoach());
     }
 
     @Test

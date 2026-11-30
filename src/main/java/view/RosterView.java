@@ -62,6 +62,7 @@ public class RosterView extends JPanel {
     private final Session session;
 
     private final JButton newTeamButton = new JButton("+ New team");
+    private final JButton refreshButton = new JButton("Refresh");
     private final DefaultListModel<Choice> teamListModel = new DefaultListModel<>();
     private final JList<Choice> teamList = new JList<>(teamListModel);
     private final CardLayout cards = new CardLayout();
@@ -84,6 +85,8 @@ public class RosterView extends JPanel {
     private final JTextField newTeamId = new JTextField(16);
     private final JTextField newTeamName = new JTextField(16);
     private final JTextField newTeamSport = new JTextField(16);
+    private final JLabel newTeamError = new JLabel(" ");
+    private final CreateTeamViewModel createTeamViewModel;
 
     /** The team shown on the right, kept across reloads. Null when none is chosen. */
     private String selectedTeamId;
@@ -99,6 +102,7 @@ public class RosterView extends JPanel {
                       ViewRosterController viewController, ViewRosterViewModel viewModel,
                       Session session) {
         this.createTeamController = createTeamController;
+        this.createTeamViewModel = createTeamViewModel;
         this.assignCoachController = assignCoachController;
         this.addPlayerController = addPlayerController;
         this.removePlayerController = removePlayerController;
@@ -136,11 +140,21 @@ public class RosterView extends JPanel {
         title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 26));
         title.setForeground(INK);
         newTeamButton.addActionListener(event -> openNewTeamDialog());
+        // Accounts and teams can change on other pages or other computers, so the page
+        // can be reloaded without signing out.
+        refreshButton.addActionListener(event -> {
+            status.setText(" ");
+            viewController.execute();
+        });
+        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.add(refreshButton);
+        buttons.add(newTeamButton);
 
         final JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         header.add(title, BorderLayout.WEST);
-        header.add(newTeamButton, BorderLayout.EAST);
+        header.add(buttons, BorderLayout.EAST);
         return header;
     }
 
@@ -153,6 +167,7 @@ public class RosterView extends JPanel {
             if (!event.getValueIsAdjusting() && !rebuilding) {
                 final Choice choice = teamList.getSelectedValue();
                 selectedTeamId = choice == null ? null : choice.id;
+                status.setText(" ");
                 showSelectedTeam();
             }
         });
@@ -234,7 +249,6 @@ public class RosterView extends JPanel {
         newTeamButton.setVisible(isAdmin);
         coachChoices.setVisible(isAdmin);
         saveCoachButton.setVisible(isAdmin);
-        coachName.setVisible(!isAdmin);
         removePlayerButton.setVisible(isAdmin);
         addPlayerRow.setVisible(isAdmin);
         selectedTeamId = null;
@@ -288,20 +302,34 @@ public class RosterView extends JPanel {
 
         teamTitle.setText(team.getName());
         teamSubtitle.setText(team.getSport() + "  ·  Team ID: " + team.getTeamId());
-        coachName.setText(team.getCoach() == null ? "No coach yet" : label(team.getCoach()));
-
+        final boolean isAdmin = session.getCurrentRole() == Role.ADMIN;
         final DefaultComboBoxModel<Choice> coachModel = new DefaultComboBoxModel<>();
+        Choice currentCoach = null;
         for (Person coach : viewModel.getCoaches()) {
             final Choice choice = new Choice(coach.getUsername(), label(coach));
             coachModel.addElement(choice);
             if (team.getCoach() != null && coach.getUsername().equals(team.getCoach().getUsername())) {
-                coachModel.setSelectedItem(choice);
+                currentCoach = choice;
             }
         }
-        if (team.getCoach() == null) {
-            coachModel.setSelectedItem(null);
-        }
+        // The model selects the first coach it is given, so set the selection every time:
+        // nothing is selected when the team has no coach, or when its coach is no longer
+        // an active coach and so is not in the list.
+        coachModel.setSelectedItem(currentCoach);
         coachChoices.setModel(coachModel);
+
+        if (team.getCoach() == null) {
+            coachName.setText("No coach yet");
+            coachName.setVisible(!isAdmin);
+        }
+        else if (isAdmin && currentCoach == null) {
+            coachName.setText(label(team.getCoach()) + " - no longer an active coach");
+            coachName.setVisible(true);
+        }
+        else {
+            coachName.setText(label(team.getCoach()));
+            coachName.setVisible(!isAdmin);
+        }
 
         playerListModel.clear();
         final List<String> onTeam = new ArrayList<>();
@@ -329,6 +357,9 @@ public class RosterView extends JPanel {
 
     private void openNewTeamDialog() {
         final JPanel form = new JPanel(new GridLayout(0, 1, 0, 4));
+        newTeamError.setForeground(ERROR);
+        newTeamError.setText(" ");
+        form.add(newTeamError);
         form.add(new JLabel("Team name (for example: Raptors)"));
         form.add(newTeamName);
         form.add(new JLabel("Sport (for example: Basketball)"));
@@ -337,11 +368,16 @@ public class RosterView extends JPanel {
         form.add(newTeamId);
         form.add(new JLabel("Coaches type the team ID on the New Event page."));
 
-        final int answer = JOptionPane.showConfirmDialog(this, form, "New team",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (answer == JOptionPane.OK_OPTION) {
+        // Reopen with the typed values and the reason after a refusal, so a typo can be
+        // fixed without starting again.
+        while (JOptionPane.showConfirmDialog(this, form, "New team",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
             createTeamController.execute(newTeamId.getText(), newTeamName.getText(),
                     newTeamSport.getText());
+            if (createTeamViewModel.getErrorMessage().isEmpty()) {
+                return;
+            }
+            newTeamError.setText(createTeamViewModel.getErrorMessage());
         }
     }
 
@@ -386,12 +422,42 @@ public class RosterView extends JPanel {
     /** Shows the outcome of an admin action, and reloads the page after a saved change. */
     private void afterChange(String successMessage, String errorMessage) {
         if (errorMessage.isEmpty()) {
-            viewController.execute();
             showStatus(successMessage, true);
+            viewController.execute();
         }
         else {
             showStatus(errorMessage, false);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // For tests in this package
+    // ------------------------------------------------------------------
+
+    /** Presses Refresh. */
+    void clickRefresh() {
+        refreshButton.doClick();
+    }
+
+    /** Selects the team at a position in the list, as a click would. */
+    void selectTeam(int index) {
+        teamList.setSelectedIndex(index);
+    }
+
+    /** The username chosen in the coach dropdown, or null when nothing is chosen. */
+    String selectedCoach() {
+        final Choice choice = (Choice) coachChoices.getSelectedItem();
+        return choice == null ? null : choice.id;
+    }
+
+    /** The coach text beside the dropdown, or an empty string when it is hidden. */
+    String coachNote() {
+        return coachName.isVisible() ? coachName.getText() : "";
+    }
+
+    /** The message line at the bottom of the page. */
+    String statusText() {
+        return status.getText();
     }
 
     // ------------------------------------------------------------------

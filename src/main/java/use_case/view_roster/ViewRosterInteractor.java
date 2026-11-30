@@ -1,5 +1,6 @@
 package use_case.view_roster;
 
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,9 +28,22 @@ public class ViewRosterInteractor implements ViewRosterInputBoundary {
 
     @Override
     public void execute(ViewRosterInputData inputData) {
-        final User user = dataAccess.get(inputData.getUsername());
-        if (user == null || (user.getRole() != Role.ADMIN && user.getRole() != Role.COACH)) {
-            presenter.prepareFailView("Only admins and coaches can view rosters.");
+        // This runs when someone signs in, so a failed read must become a message on the
+        // page rather than an exception thrown back into the sign-in.
+        final User user;
+        final List<User> accounts;
+        final List<Team> teams;
+        try {
+            user = dataAccess.get(inputData.getUsername());
+            if (user == null || (user.getRole() != Role.ADMIN && user.getRole() != Role.COACH)) {
+                presenter.prepareFailView("Only admins and coaches can view rosters.");
+                return;
+            }
+            accounts = dataAccess.getAllUsers();
+            teams = dataAccess.getAllTeams();
+        }
+        catch (IllegalStateException | UncheckedIOException ex) {
+            presenter.prepareFailView("Could not load the roster: " + ex.getMessage());
             return;
         }
         final boolean isAdmin = user.getRole() == Role.ADMIN;
@@ -37,7 +51,7 @@ public class ViewRosterInteractor implements ViewRosterInputBoundary {
         final Map<String, User> usersByName = new HashMap<>();
         final List<Person> coaches = new ArrayList<>();
         final List<Person> players = new ArrayList<>();
-        for (User account : dataAccess.getAllUsers()) {
+        for (User account : accounts) {
             usersByName.put(account.getUsername(), account);
             // Deactivated accounts stay readable by name but are not offered in the dropdowns.
             if (isAdmin && account.isActive() && account.getRole() == Role.COACH) {
@@ -49,7 +63,7 @@ public class ViewRosterInteractor implements ViewRosterInputBoundary {
         }
 
         final List<TeamRoster> visible = new ArrayList<>();
-        for (Team team : dataAccess.getAllTeams()) {
+        for (Team team : teams) {
             if (isAdmin || user.getUsername().equals(team.getCoachUsername())) {
                 // Older local files store "no coach" as an empty string; newer teams use null.
                 final String coachUsername = team.getCoachUsername();

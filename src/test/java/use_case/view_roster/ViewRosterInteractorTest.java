@@ -133,6 +133,36 @@ class ViewRosterInteractorTest {
         assertEquals("Only admins and coaches can view rosters.", presenter.error);
     }
 
+    @Test
+    void aFailedAccountReadIsReportedInsteadOfThrown() {
+        store.failUsers = true;
+
+        interactor.execute(new ViewRosterInputData("admin1"));
+
+        assertNull(presenter.success);
+        assertEquals("Could not load the roster: connection lost", presenter.error);
+    }
+
+    @Test
+    void aFailedTeamReadIsReportedInsteadOfThrown() {
+        store.failTeams = true;
+
+        interactor.execute(new ViewRosterInputData("coach1"));
+
+        assertNull(presenter.success);
+        assertEquals("Could not load the roster: a teams row cannot be read", presenter.error);
+    }
+
+    @Test
+    void aFailedViewerLookupIsReportedInsteadOfThrown() {
+        store.failGet = true;
+
+        interactor.execute(new ViewRosterInputData("admin1"));
+
+        assertNull(presenter.success);
+        assertEquals("Could not load the roster: disk unreadable", presenter.error);
+    }
+
     private static List<String> usernames(List<Person> people) {
         final List<String> names = new ArrayList<>();
         for (Person person : people) {
@@ -144,6 +174,9 @@ class ViewRosterInteractorTest {
     private static final class FakeStore implements ViewRosterDataAccessInterface {
         private final Map<String, User> users = new LinkedHashMap<>();
         private final List<Team> teams = new ArrayList<>();
+        private boolean failGet;
+        private boolean failUsers;
+        private boolean failTeams;
 
         void add(User user) {
             users.put(user.getUsername(), user);
@@ -151,16 +184,26 @@ class ViewRosterInteractorTest {
 
         @Override
         public User get(String username) {
+            if (failGet) {
+                throw new java.io.UncheckedIOException("disk unreadable",
+                        new java.io.IOException("disk unreadable"));
+            }
             return users.get(username);
         }
 
         @Override
         public List<Team> getAllTeams() {
+            if (failTeams) {
+                throw new IllegalStateException("a teams row cannot be read");
+            }
             return new ArrayList<>(teams);
         }
 
         @Override
         public List<User> getAllUsers() {
+            if (failUsers) {
+                throw new IllegalStateException("connection lost");
+            }
             return new ArrayList<>(users.values());
         }
     }

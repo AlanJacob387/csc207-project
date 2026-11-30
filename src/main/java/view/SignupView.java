@@ -1,29 +1,29 @@
 package view;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.Insets;
+import java.awt.GridLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 
+import entity.AccountRules;
 import entity.Role;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupViewModel;
@@ -31,35 +31,32 @@ import interface_adapter.signup.SignupViewModel;
 /**
  * Swing view for the Sign Up page.
  *
- * Shares the login page background photo (see {@link BackgroundImage}) and the
- * same white card styling, so the two pages feel like one app. The role dropdown
- * shows whatever roles the view model carries, and the model asks
- * {@link Role#selfAssignableNames()} - so this page holds no opinion about who
- * may sign up, and the use case refuses an administrative role even if something
- * bypasses the page.
+ * The same split layout as the Login page (see {@link CourtSidePanel}), so the
+ * two read as one app. The role choices are whatever the view model carries, and
+ * the model asks {@link Role#selfAssignableNames()} - so this page holds no opinion
+ * about who may sign up, and the use case refuses an administrative role even if
+ * something bypasses the page.
  *
  * The view only collects input and shows messages: every decision is made by
  * the Sign Up use case.
  */
 public class SignupView extends JPanel implements PropertyChangeListener {
 
-    private static final int FIELD_WIDTH = 320;
-    private static final int FIELD_HEIGHT = 30;
-    private static final Color ACCENT = new Color(23, 66, 148);
-    private static final Color ERROR = new Color(180, 30, 30);
-    private static final Color LABEL_INK = new Color(90, 98, 110);
+    private static final long serialVersionUID = 1L;
+
+    private static final int FORM_WIDTH = 400;
 
     private final SignupViewModel viewModel;
-    private final BackgroundImage background = new BackgroundImage();
     private SignupController controller;
     private Runnable onBackToLogin;
 
-    private final JTextField usernameField = new JTextField(18);
-    private final JTextField displayNameField = new JTextField(18);
-    private final JPasswordField passwordField = new JPasswordField(18);
-    private final JPasswordField repeatPasswordField = new JPasswordField(18);
-    private final JComboBox<String> roleBox;
-    private final JLabel messageLabel = new JLabel(" ");
+    private final JTextField usernameField = UiStyle.field(new JTextField(18));
+    private final JTextField displayNameField = UiStyle.field(new JTextField(18));
+    private final JPasswordField passwordField = UiStyle.field(new JPasswordField(18));
+    private final JPasswordField repeatPasswordField = UiStyle.field(new JPasswordField(18));
+    /** One choice per offered role, keyed by the role name the use case expects. */
+    private final Map<String, JToggleButton> roleChoices = new LinkedHashMap<>();
+    private final MessageBanner messageBanner = new MessageBanner();
 
     /**
      * Creates the page.
@@ -68,11 +65,20 @@ public class SignupView extends JPanel implements PropertyChangeListener {
      */
     public SignupView(SignupViewModel viewModel) {
         this.viewModel = viewModel;
-        this.roleBox = new JComboBox<>(viewModel.getRoleChoices().toArray(new String[0]));
         this.viewModel.addPropertyChangeListener(this);
 
-        setLayout(new GridBagLayout());
-        add(buildCard());
+        setLayout(new BorderLayout());
+        setBackground(Color.WHITE);
+        add(new CourtSidePanel("Join your team.", List.of(
+                new CourtSidePanel.Point(LineIcon.Kind.PERSON, "Sign up as a coach, player or parent"),
+                new CourtSidePanel.Point(LineIcon.Kind.LOCK,
+                        "Your password is stored hashed, never as typed"))), BorderLayout.WEST);
+
+        final JPanel right = new JPanel(new GridBagLayout());
+        right.setBackground(Color.WHITE);
+        right.add(buildForm(viewModel.getRoleChoices()));
+        add(right, BorderLayout.CENTER);
+        UiStyle.relayoutWhenShown(this);
     }
 
     /**
@@ -84,11 +90,16 @@ public class SignupView extends JPanel implements PropertyChangeListener {
      * @return the selected role name
      */
     String selectedRoleName() {
-        return String.valueOf(roleBox.getSelectedItem());
+        for (Map.Entry<String, JToggleButton> choice : roleChoices.entrySet()) {
+            if (choice.getValue().isSelected()) {
+                return choice.getKey();
+            }
+        }
+        return "";
     }
 
     /**
-     * Gives the page the controller to call when Create Account is pressed.
+     * Gives the page the controller to call when Create account is pressed.
      *
      * @param controller the signup controller
      */
@@ -105,118 +116,88 @@ public class SignupView extends JPanel implements PropertyChangeListener {
         this.onBackToLogin = onBackToLogin;
     }
 
-    @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        final Graphics2D g2 = (Graphics2D) g.create();
-        background.paint(g2, getWidth(), getHeight());
-        g2.dispose();
-    }
-
     // ------------------------------------------------------------------
-    // Card
+    // Form
     // ------------------------------------------------------------------
-    private JPanel buildCard() {
-        final JPanel card = new JPanel();
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0, 0, 0, 60), 1, true),
-                BorderFactory.createEmptyBorder(32, 48, 28, 48)));
+    private JComponent buildForm(List<String> roleNames) {
+        final JPanel form = new UiStyle.Column(FORM_WIDTH);
 
-        final JLabel title = new JLabel("Create an Account");
-        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 24));
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        form.add(UiStyle.label("Create an account", Font.BOLD, 24, UiStyle.INK));
+        form.add(UiStyle.gap(6));
+        form.add(UiStyle.label("It takes a minute. You can change your password later.",
+                Font.PLAIN, 14, UiStyle.MUTED));
+        form.add(UiStyle.gap(20));
 
-        final JLabel subtitle = new JLabel("Join your team''s platform");
-        subtitle.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-        subtitle.setForeground(Color.DARK_GRAY);
-        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        form.add(pair(UiStyle.fieldBlock("Username", usernameField),
+                UiStyle.fieldBlock("Display name (optional)", displayNameField)));
+        form.add(UiStyle.gap(6));
+        form.add(hint(AccountRules.USERNAME_MIN + " to " + AccountRules.USERNAME_MAX
+                + " letters, digits, dots, underscores or hyphens."));
+        form.add(UiStyle.gap(16));
 
-        final JPanel form = buildForm();
+        form.add(UiStyle.label("I am a", Font.BOLD, 13, UiStyle.INK));
+        form.add(UiStyle.gap(6));
+        form.add(buildRoleChoices(roleNames));
+        form.add(UiStyle.gap(16));
 
-        messageLabel.setForeground(ERROR);
-        messageLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        messageLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        form.add(pair(UiStyle.fieldBlock("Password", passwordField),
+                UiStyle.fieldBlock("Repeat password", repeatPasswordField)));
+        form.add(UiStyle.gap(6));
+        form.add(hint("At least " + AccountRules.PASSWORD_MIN + " characters."));
+        form.add(UiStyle.gap(16));
 
-        final JButton createButton = new JButton("Create Account");
-        createButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-        createButton.setMaximumSize(new Dimension(FIELD_WIDTH, 38));
-        createButton.setPreferredSize(new Dimension(FIELD_WIDTH, 38));
+        form.add(messageBanner);
+        form.add(UiStyle.gap(4));
+
+        final JButton createButton = UiStyle.primaryButton("Create account");
+        createButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiStyle.px(44)));
         createButton.addActionListener(e -> onCreate());
+        form.add(createButton);
+        form.add(UiStyle.gap(16));
 
-        final JButton backButton = new JButton("Back to Log In");
-        backButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-        backButton.setBorderPainted(false);
-        backButton.setContentAreaFilled(false);
-        backButton.setFocusPainted(false);
-        backButton.setForeground(ACCENT);
-        backButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        backButton.addActionListener(e -> onBack());
-
-        card.add(title);
-        card.add(Box.createVerticalStrut(4));
-        card.add(subtitle);
-        card.add(Box.createVerticalStrut(24));
-        card.add(form);
-        card.add(Box.createVerticalStrut(12));
-        card.add(messageLabel);
-        card.add(Box.createVerticalStrut(12));
-        card.add(createButton);
-        card.add(Box.createVerticalStrut(4));
-        card.add(backButton);
-        return card;
-    }
-
-    /** Lays the fields out in one column, each with a small label above it. */
-    private JPanel buildForm() {
-        final JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(Color.WHITE);
-        form.setAlignmentX(Component.CENTER_ALIGNMENT);
-        form.setMaximumSize(new Dimension(FIELD_WIDTH, Integer.MAX_VALUE));
-
-        roleBox.setSelectedItem(Role.PLAYER.name());
-
-        int row = 0;
-        row = addField(form, row, "Username", usernameField);
-        row = addField(form, row, "Display name (optional)", displayNameField);
-        row = addField(form, row, "Password", passwordField);
-        row = addField(form, row, "Repeat password", repeatPasswordField);
-        addField(form, row, "I am a...", roleBox);
+        final JButton loginLink = UiStyle.linkButton("Log in");
+        loginLink.addActionListener(e -> onBack());
+        final JPanel loginRow = UiStyle.clear(new FlowLayout(FlowLayout.CENTER, UiStyle.px(4), 0));
+        loginRow.add(UiStyle.label("Already have an account?", Font.PLAIN, 14, UiStyle.MUTED));
+        loginRow.add(loginLink);
+        form.add(loginRow);
         return form;
     }
 
-    /**
-     * Adds one small label and the field beneath it.
-     *
-     * @param form      the form panel
-     * @param row       the grid row to start at
-     * @param labelText the label above the field
-     * @param field     the input component
-     * @return the next free grid row
-     */
-    private static int addField(JPanel form, int row, String labelText, JComponent field) {
-        final GridBagConstraints labelConstraints = new GridBagConstraints();
-        labelConstraints.gridx = 0;
-        labelConstraints.gridy = row;
-        labelConstraints.anchor = GridBagConstraints.WEST;
-        labelConstraints.fill = GridBagConstraints.HORIZONTAL;
-        labelConstraints.weightx = 1;
-        labelConstraints.insets = new Insets(row == 0 ? 0 : 10, 0, 3, 0);
+    /** One toggle per offered role, starting on PLAYER, the least-privileged role. */
+    private JComponent buildRoleChoices(List<String> roleNames) {
+        final JPanel row = UiStyle.clear(new GridLayout(1, Math.max(1, roleNames.size()), UiStyle.px(8), 0));
+        final ButtonGroup group = new ButtonGroup();
+        for (String name : roleNames) {
+            final JToggleButton choice = UiStyle.choice(displayName(name));
+            group.add(choice);
+            roleChoices.put(name, choice);
+            row.add(choice);
+        }
+        final JToggleButton start = roleChoices.containsKey(Role.PLAYER.name())
+                ? roleChoices.get(Role.PLAYER.name())
+                : roleChoices.values().stream().findFirst().orElse(null);
+        if (start != null) {
+            start.setSelected(true);
+        }
+        return row;
+    }
 
-        final JLabel label = new JLabel(labelText);
-        label.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        label.setForeground(LABEL_INK);
-        form.add(label, labelConstraints);
+    /** COACH becomes Coach, for the choice's text; the value sent stays the role name. */
+    private static String displayName(String roleName) {
+        final String lower = roleName.toLowerCase(Locale.ROOT);
+        return lower.isEmpty() ? lower : Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
 
-        final GridBagConstraints fieldConstraints = new GridBagConstraints();
-        fieldConstraints.gridx = 0;
-        fieldConstraints.gridy = row + 1;
-        fieldConstraints.fill = GridBagConstraints.HORIZONTAL;
-        fieldConstraints.weightx = 1;
-        field.setPreferredSize(new Dimension(FIELD_WIDTH, FIELD_HEIGHT));
-        form.add(field, fieldConstraints);
-        return row + 2;
+    private static JComponent pair(JComponent left, JComponent right) {
+        final JPanel row = UiStyle.clear(new GridLayout(1, 2, UiStyle.px(14), 0));
+        row.add(left);
+        row.add(right);
+        return row;
+    }
+
+    private static JComponent hint(String text) {
+        return UiStyle.label(text, Font.PLAIN, 12, UiStyle.MUTED);
     }
 
     // ------------------------------------------------------------------
@@ -224,38 +205,33 @@ public class SignupView extends JPanel implements PropertyChangeListener {
     // ------------------------------------------------------------------
     private void onCreate() {
         if (controller == null) {
-            showMessage("Sign up is not wired up in this preview.", ERROR);
+            messageBanner.showError("Sign up is not wired up in this preview.");
             return;
         }
-        messageLabel.setText(" ");
+        messageBanner.clear();
         controller.execute(
                 usernameField.getText().trim(),
                 new String(passwordField.getPassword()),
                 new String(repeatPasswordField.getPassword()),
                 displayNameField.getText().trim(),
-                String.valueOf(roleBox.getSelectedItem()));
+                selectedRoleName());
     }
 
     private void onBack() {
-        messageLabel.setText(" ");
+        messageBanner.clear();
         if (onBackToLogin != null) {
             onBackToLogin.run();
         }
-    }
-
-    private void showMessage(String text, Color colour) {
-        messageLabel.setForeground(colour);
-        messageLabel.setText(text);
     }
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
         final String error = viewModel.getErrorMessage();
         if (error.isEmpty()) {
-            messageLabel.setText(" ");
+            messageBanner.clear();
         }
         else {
-            showMessage(error, ERROR);
+            messageBanner.showError(error);
         }
     }
 }

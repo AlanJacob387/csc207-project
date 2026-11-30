@@ -1,18 +1,16 @@
 package view;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridBagLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.List;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JLabel;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
@@ -24,21 +22,21 @@ import interface_adapter.database_settings.DatabaseSettingsViewModel;
  * Page where the user connects the app to the shared database, without a
  * terminal.
  *
- * It only collects text and shows what the view model carries: the URL to start
- * from and the sentence that explains the last check or save. What counts as
- * acceptable settings, and how a failure is worded, live in the use case, so this
- * page cannot disagree with the store about either.
+ * It is opened from the sign-in page, so it shares that page's split layout
+ * (see {@link CourtSidePanel}). It only collects text and shows what the view
+ * model carries: the URL to start from and the sentence that explains the last
+ * check or save. What counts as acceptable settings, and how a failure is worded,
+ * live in the use case, so this page cannot disagree with the store about either.
  */
 public class DatabaseSettingsView extends JPanel implements PropertyChangeListener {
 
-    private static final Color PROBLEM = new Color(180, 30, 30);
-    private static final Color OK = new Color(22, 101, 52);
-    private static final Color INK = new Color(90, 98, 110);
-    private static final int FIELD_WIDTH = 380;
+    private static final long serialVersionUID = 1L;
 
-    private final JTextField urlField = new JTextField(30);
-    private final JPasswordField keyField = new JPasswordField(30);
-    private final JLabel statusLabel = new JLabel(" ");
+    private static final int FORM_WIDTH = 420;
+
+    private final JTextField urlField = UiStyle.field(new JTextField(30));
+    private final JPasswordField keyField = UiStyle.field(new JPasswordField(30));
+    private final MessageBanner messageBanner = new MessageBanner();
     private final DatabaseSettingsViewModel viewModel;
 
     private DatabaseSettingsController controller;
@@ -53,16 +51,19 @@ public class DatabaseSettingsView extends JPanel implements PropertyChangeListen
         this.viewModel = viewModel;
         this.viewModel.addPropertyChangeListener(this);
 
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setLayout(new BorderLayout());
         setBackground(Color.WHITE);
-        setBorder(BorderFactory.createEmptyBorder(40, 56, 40, 56));
-        add(buildHeader());
-        add(Box.createVerticalStrut(24));
-        add(buildForm());
-        add(Box.createVerticalStrut(14));
-        add(buildButtons());
-        add(Box.createVerticalStrut(16));
-        add(statusLabel);
+        add(new CourtSidePanel("Connect to your team's shared database.", List.of(
+                new CourtSidePanel.Point(LineIcon.Kind.CHECK,
+                        "Copy both values from Supabase: Settings, API Keys"),
+                new CourtSidePanel.Point(LineIcon.Kind.LOCK,
+                        "The key is stored on this computer only"))), BorderLayout.WEST);
+
+        final JPanel right = new JPanel(new GridBagLayout());
+        right.setBackground(Color.WHITE);
+        right.add(buildForm());
+        add(right, BorderLayout.CENTER);
+        UiStyle.relayoutWhenShown(this);
     }
 
     /**
@@ -97,7 +98,12 @@ public class DatabaseSettingsView extends JPanel implements PropertyChangeListen
             urlField.setText(viewModel.getCurrentUrl());
         }
         else if ("result".equals(evt.getPropertyName())) {
-            show(viewModel.getMessage(), viewModel.isSuccess() ? OK : PROBLEM);
+            if (viewModel.isSuccess()) {
+                messageBanner.showSuccess(viewModel.getMessage());
+            }
+            else {
+                messageBanner.showError(viewModel.getMessage());
+            }
         }
     }
 
@@ -105,82 +111,46 @@ public class DatabaseSettingsView extends JPanel implements PropertyChangeListen
     // Layout
     // ------------------------------------------------------------------
 
-    private JPanel buildHeader() {
-        final JPanel header = new JPanel();
-        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
-        header.setBackground(Color.WHITE);
-        header.setAlignmentX(Component.LEFT_ALIGNMENT);
+    private JComponent buildForm() {
+        final JPanel form = new UiStyle.Column(FORM_WIDTH);
 
-        final JLabel title = new JLabel("Database connection");
-        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 24));
-        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        form.add(UiStyle.label("Database connection", Font.BOLD, 24, UiStyle.INK));
+        form.add(UiStyle.gap(6));
+        form.add(UiStyle.label("Paste the project URL and the publishable key.",
+                Font.PLAIN, 14, UiStyle.MUTED));
+        form.add(UiStyle.gap(22));
+        form.add(UiStyle.fieldBlock("Project URL", urlField));
+        form.add(UiStyle.gap(6));
+        form.add(hint("For example https://your-project.supabase.co"));
+        form.add(UiStyle.gap(16));
+        form.add(UiStyle.fieldBlock("Publishable key", keyField));
+        form.add(UiStyle.gap(6));
+        form.add(hint("Starts with sb_publishable_. Never paste the secret key here."));
+        form.add(UiStyle.gap(16));
+        form.add(messageBanner);
+        form.add(UiStyle.gap(4));
 
-        final JLabel subtitle = new JLabel("<html>Paste the project URL and the publishable key from "
-                + "Supabase<br>(Settings &rarr; API Keys). The key is stored on this computer only.</html>");
-        subtitle.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
-        subtitle.setForeground(INK);
-        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        final JButton testButton = UiStyle.secondaryButton("Test connection");
+        testButton.addActionListener(e -> onTest());
+        final JButton saveButton = UiStyle.primaryButton("Save");
+        saveButton.addActionListener(e -> onSave());
+        final JPanel buttons = UiStyle.clear(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttons.add(testButton);
+        buttons.add(UiStyle.hgap(10));
+        buttons.add(saveButton);
+        form.add(buttons);
+        form.add(UiStyle.gap(20));
 
-        header.add(title);
-        header.add(Box.createVerticalStrut(6));
-        header.add(subtitle);
-        return header;
-    }
-
-    private JPanel buildForm() {
-        final JPanel form = new JPanel();
-        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-        form.setBackground(Color.WHITE);
-        form.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        urlField.setMaximumSize(new Dimension(FIELD_WIDTH, 30));
-        keyField.setMaximumSize(new Dimension(FIELD_WIDTH, 30));
-
-        form.add(label("Project URL"));
-        form.add(Box.createVerticalStrut(4));
-        form.add(urlField);
-        form.add(Box.createVerticalStrut(14));
-        form.add(label("Publishable key"));
-        form.add(Box.createVerticalStrut(4));
-        form.add(keyField);
+        final JButton back = UiStyle.linkButton("Back to log in");
+        back.addActionListener(e -> clickBackToLogin());
+        final JPanel backRow = UiStyle.clear(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        backRow.add(back);
+        form.add(backRow);
         return form;
     }
 
-    private JPanel buildButtons() {
-        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        buttons.setBackground(Color.WHITE);
-        buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        final JButton testButton = new JButton("Test connection");
-        testButton.addActionListener(e -> onTest());
-        final JButton saveButton = new JButton("Save");
-        saveButton.addActionListener(e -> onSave());
-
-        buttons.add(testButton);
-        buttons.add(Box.createHorizontalStrut(10));
-        buttons.add(saveButton);
-        buttons.add(Box.createHorizontalStrut(20));
-        buttons.add(link("Back to log in", this::clickBackToLogin));
-        return buttons;
-    }
-
-    private static JLabel label(String text) {
-        final JLabel label = new JLabel(text);
-        label.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        label.setForeground(INK);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return label;
-    }
-
-    private static JButton link(String text, Runnable action) {
-        final JButton button = new JButton(text);
-        button.setBorder(BorderFactory.createEmptyBorder());
-        button.setContentAreaFilled(false);
-        button.setFocusPainted(false);
-        button.setForeground(new Color(30, 90, 200));
-        button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-        button.addActionListener(e -> action.run());
-        return button;
+    private static JComponent hint(String text) {
+        return UiStyle.label(text, Font.PLAIN, 12, UiStyle.MUTED);
     }
 
     // ------------------------------------------------------------------
@@ -190,17 +160,17 @@ public class DatabaseSettingsView extends JPanel implements PropertyChangeListen
     /** Presses Test connection: checks the typed values without saving them. */
     void onTest() {
         if (controller == null) {
-            show("Connection testing is not wired up in this preview.", PROBLEM);
+            messageBanner.showError("Connection testing is not wired up in this preview.");
             return;
         }
-        show("Testing...", INK);
+        messageBanner.showInfo("Testing...");
         controller.test(urlField.getText().trim(), new String(keyField.getPassword()).trim());
     }
 
     /** Presses Save: stores the typed values for this user. */
     void onSave() {
         if (controller == null) {
-            show("Saving is not wired up in this preview.", PROBLEM);
+            messageBanner.showError("Saving is not wired up in this preview.");
             return;
         }
         controller.save(urlField.getText().trim(), new String(keyField.getPassword()).trim());
@@ -227,7 +197,7 @@ public class DatabaseSettingsView extends JPanel implements PropertyChangeListen
      * @return the message currently shown
      */
     String status() {
-        return statusLabel.getText();
+        return messageBanner.message();
     }
 
     /**
@@ -252,13 +222,9 @@ public class DatabaseSettingsView extends JPanel implements PropertyChangeListen
 
     /** Presses Back to log in the way a test would. */
     void clickBackToLogin() {
+        messageBanner.clear();
         if (onBackToLogin != null) {
             onBackToLogin.run();
         }
-    }
-
-    private void show(String message, Color colour) {
-        statusLabel.setForeground(colour);
-        statusLabel.setText(message);
     }
 }

@@ -1,6 +1,7 @@
 package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -26,9 +27,10 @@ import use_case.manage_users.ManageUsersOutputData;
 import use_case.manage_users.ReactivateUserInputBoundary;
 
 /**
- * Tests the administrator page: what it passes to the three actions, what it
- * lists, and what it shows after a refusal or a success. The three use cases are
- * recording fakes here, so the page is tested on its own.
+ * Tests the administrator page: what each row and the New account form pass to
+ * the use cases, what the table and the counts show, and where a refusal or a
+ * success appears. The use cases are recording fakes here, so the page is tested
+ * on its own.
  */
 class ManageUsersViewTest {
 
@@ -87,8 +89,25 @@ class ManageUsersViewTest {
         assertTrue(view.listedAccounts().contains("No accounts"), view.listedAccounts());
     }
 
+    // ------------------------------------------------------------------
+    // New account form
+    // ------------------------------------------------------------------
+
+    @Test
+    void newAccountOpensTheFormAndCancelClosesIt() {
+        assertFalse(view.isCreateFormOpen());
+
+        view.clickNewAccount();
+        assertTrue(view.isCreateFormOpen());
+
+        view.clickCancelCreate();
+        assertFalse(view.isCreateFormOpen());
+        assertTrue(calls.isEmpty(), "opening and cancelling the form sends nothing");
+    }
+
     @Test
     void creatingAnAccountPassesEveryTypedValue() {
+        view.clickNewAccount();
         view.typeNewAccount("player9", "Pat Nine", "secret", "secret");
         view.selectNewRole("COACH");
 
@@ -98,34 +117,138 @@ class ManageUsersViewTest {
     }
 
     @Test
-    void changingARolePassesTheSelectedAccountAndRole() {
+    void aRefusalWhileTheFormIsOpenIsShownInTheForm() {
+        view.clickNewAccount();
+        view.typeNewAccount("coach1", "", "secretpass", "secretpass");
+
+        viewModel.showError("That username is already taken.");
+
+        assertTrue(view.isCreateFormOpen(), "the form stays open so the typing is not lost");
+        assertEquals("That username is already taken.", view.createStatus());
+        assertEquals(" ", view.status(), "the refusal belongs in the form, not under it");
+    }
+
+    @Test
+    void aSuccessClearsAndClosesTheCreateForm() {
+        view.clickNewAccount();
+        view.typeNewAccount("player9", "Pat Nine", "secretpass", "secretpass");
+        view.selectNewRole("COACH");
+
+        viewModel.showAccounts(ManageUsersOutputData.of("Account created for player9.",
+                List.of(new User("player9", "pw", "Pat Nine", Role.PLAYER))));
+
+        assertFalse(view.isCreateFormOpen());
+        assertTrue(view.status().contains("Account created for player9"), view.status());
+        view.clickNewAccount();
+        view.clickCreate();
+        assertEquals(List.of("create:|||PLAYER"), calls,
+                "after a success the form should be empty again, on the safe role");
+    }
+
+    @Test
+    void signingOutClosesTheFormAndDropsWhatWasTyped() {
+        session.setCurrentUser(new User("admin1", "pw", "Ada Admin", Role.ADMIN));
+        view.clickNewAccount();
+        view.typeNewAccount("player9", "Pat Nine", "secretpass", "secretpass");
+
+        session.clearCurrentUser();
+
+        assertFalse(view.isCreateFormOpen());
+        view.clickNewAccount();
+        view.clickCreate();
+        assertEquals("create:|||PLAYER", calls.get(calls.size() - 1),
+                "the next administrator must not find the last one's typing");
+    }
+
+    // ------------------------------------------------------------------
+    // Rows
+    // ------------------------------------------------------------------
+
+    @Test
+    void eachRowStartsOnItsStoredRoleAndDrawingItSendsNothing() {
+        showAccounts(new User("admin1", "pw", "Ada Admin", Role.ADMIN),
+                new User("player1", "pw", "Pat Player", Role.PLAYER));
+
+        assertEquals("ADMIN", view.roleShown("admin1"));
+        assertEquals("PLAYER", view.roleShown("player1"));
+        assertTrue(calls.isEmpty(), "filling the pickers must not change anyone's role");
+    }
+
+    @Test
+    void saveIsHiddenUntilAPickDiffersFromTheStoredRole() {
         showAccounts(new User("player1", "pw", "Pat Player", Role.PLAYER));
-        view.selectAccount("player1");
-        view.selectRole("COACH");
 
-        view.clickChangeRole();
+        assertFalse(view.isSaveShown("player1"));
+        view.chooseRole("player1", "COACH");
+        assertTrue(view.isSaveShown("player1"));
+        view.chooseRole("player1", "PLAYER");
+        assertFalse(view.isSaveShown("player1"), "picking the stored role again hides Save");
+    }
 
+    @Test
+    void pickingARoleSendsNothingUntilSaveIsPressed() {
+        showAccounts(new User("player1", "pw", "Pat Player", Role.PLAYER),
+                new User("coach1", "pw", "Coach One", Role.COACH));
+
+        view.chooseRole("player1", "COACH");
+        assertTrue(calls.isEmpty(), "a pick on its own must not re-role anybody");
+
+        view.clickSaveRole("player1");
         assertEquals(List.of("role:player1|COACH"), calls);
     }
 
     @Test
-    void deactivatingPassesTheSelectedAccount() {
+    void savingTheRoleAnAccountAlreadyHasSendsNothing() {
         showAccounts(new User("player1", "pw", "Pat Player", Role.PLAYER));
-        view.selectAccount("player1");
 
-        view.clickDeactivate();
+        view.chooseRole("player1", "PLAYER");
+        view.clickSaveRole("player1");
+
+        assertTrue(calls.isEmpty());
+    }
+
+    @Test
+    void aRefusedRoleChangePutsThePickerBackOnTheStoredRole() {
+        showAccounts(new User("player1", "pw", "Pat Player", Role.PLAYER));
+        view.chooseRole("player1", "ADMIN");
+        view.clickSaveRole("player1");
+
+        viewModel.showError("There must be at least one active administrator.");
+
+        assertEquals("PLAYER", view.roleShown("player1"),
+                "the row must show what is stored, not the refused choice");
+        assertFalse(view.isSaveShown("player1"));
+        assertEquals("There must be at least one active administrator.", view.status());
+    }
+
+    @Test
+    void anActiveAccountOffersDeactivate() {
+        showAccounts(new User("player1", "pw", "Pat Player", Role.PLAYER));
+
+        assertEquals("Deactivate", view.accountAction("player1"));
+        view.clickAccountAction("player1");
 
         assertEquals(List.of("deactivate:player1"), calls);
     }
 
     @Test
-    void reactivatingPassesTheSelectedAccount() {
+    void aDeactivatedAccountOffersReactivate() {
         showAccounts(new User("player1", "pw", "Pat Player", Role.PLAYER, false));
-        view.selectAccount("player1");
 
-        view.clickReactivate();
+        assertEquals("Reactivate", view.accountAction("player1"));
+        view.clickAccountAction("player1");
 
         assertEquals(List.of("reactivate:player1"), calls);
+    }
+
+    @Test
+    void theSignedInAdministratorsOwnRowHasNoControls() {
+        session.setCurrentUser(new User("admin1", "pw", "Ada Admin", Role.ADMIN));
+        showAccounts(new User("admin1", "pw", "Ada Admin", Role.ADMIN),
+                new User("player1", "pw", "Pat Player", Role.PLAYER));
+
+        assertFalse(view.hasControls("admin1"), "the use cases refuse a self-change anyway");
+        assertTrue(view.hasControls("player1"));
     }
 
     @Test
@@ -140,6 +263,16 @@ class ManageUsersViewTest {
     }
 
     @Test
+    void theCountsFollowTheList() {
+        showAccounts(new User("admin1", "pw", "Ada Admin", Role.ADMIN),
+                new User("admin2", "pw", "Ada Two", Role.ADMIN, false),
+                new User("player1", "pw", "Pat Player", Role.PLAYER));
+
+        assertEquals("accounts=3 admins=1 deactivated=1", view.counts(),
+                "a deactivated administrator cannot administer, so it is not counted as one");
+    }
+
+    @Test
     void aRefusalIsShownAndKeepsTheListVisible() {
         showAccounts(new User("player1", "pw", "Pat Player", Role.PLAYER));
 
@@ -147,65 +280,6 @@ class ManageUsersViewTest {
 
         assertEquals("You cannot change your own role.", view.status());
         assertTrue(view.listedAccounts().contains("player1"), "the list should stay on screen");
-    }
-
-    @Test
-    void aSuccessClearsTheCreateForm() {
-        viewModel.showAccounts(ManageUsersOutputData.of("Account created for player9.",
-                List.of(new User("player9", "pw", "Pat Nine", Role.PLAYER))));
-
-        assertTrue(view.status().contains("Account created for player9"));
-        view.clickCreate();
-
-        assertEquals(List.of("create:|||PLAYER"), calls,
-                "after a success the form should be empty again, on the safe role");
-    }
-
-    @Test
-    void theChangeRolePickerStartsOnTheSelectedAccountsRole() {
-        showAccounts(new User("admin1", "pw", "Ada Admin", Role.ADMIN),
-                new User("player1", "pw", "Pat Player", Role.PLAYER));
-        view.selectAccount("player1");
-
-        view.clickChangeRole();
-
-        assertEquals(List.of("role:player1|PLAYER"), calls,
-                "pressing Change role must not assign a different role by itself");
-    }
-
-    @Test
-    void aDeliberateRoleChoiceSurvivesAnUnrelatedMessage() {
-        showAccounts(new User("player1", "pw", "Pat Player", Role.PLAYER));
-        view.selectAccount("player1");
-        view.selectRole("COACH");
-
-        viewModel.showError("Something else went wrong.");
-        view.clickChangeRole();
-
-        assertEquals(List.of("role:player1|COACH"), calls,
-                "the administrator's own choice must not be reset by a refresh");
-    }
-
-    @Test
-    void choosingAnotherAccountMovesThePickerToThatAccountsRole() {
-        showAccounts(new User("admin1", "pw", "Ada Admin", Role.ADMIN),
-                new User("player1", "pw", "Pat Player", Role.PLAYER));
-        view.selectAccount("player1");
-        view.selectRole("PARENT");
-
-        view.selectAccount("admin1");
-        view.clickChangeRole();
-
-        assertEquals(List.of("role:admin1|ADMIN"), calls,
-                "switching accounts shows that account's own role, with no extra refresh");
-    }
-
-    @Test
-    void theFirstAccountIsSelectedSoAnActionNeedsNoExtraClick() {
-        showAccounts(new User("admin1", "pw", "Ada Admin", Role.ADMIN),
-                new User("player1", "pw", "Pat Player", Role.PLAYER));
-
-        assertEquals("admin1", view.selectedAccount());
     }
 
     private void showAccounts(User... users) {

@@ -224,6 +224,81 @@ class ChangeUserRoleInteractorTest {
         assertEquals(Role.COACH, stored.getRole());
     }
 
+    @Test
+    void aMissingOrBlankUsernameIsRefused() {
+        interactor.execute(new ChangeUserRoleInputData(null, "COACH"));
+        assertEquals("Choose an account from the list.", presenter.error);
+
+        interactor.execute(new ChangeUserRoleInputData("   ", "COACH"));
+        assertEquals("Choose an account from the list.", presenter.error);
+        assertNull(presenter.success);
+    }
+
+    @Test
+    void anotherAdministratorCanBeDemotedWhileOneStaysActive() {
+        interactor.execute(new ChangeUserRoleInputData("admin2", "COACH"));
+
+        assertNull(presenter.error);
+        assertEquals(Role.COACH, dataAccess.get("admin2").getRole());
+        assertEquals("Role changed: admin2 is now COACH.", presenter.success.getMessage());
+    }
+
+    @Test
+    void anAccountCanBePromotedToAdministrator() {
+        interactor.execute(new ChangeUserRoleInputData("player1", "ADMIN"));
+
+        assertNull(presenter.error);
+        assertEquals(Role.ADMIN, dataAccess.get("player1").getRole());
+    }
+
+    @Test
+    void aDeactivatedAdministratorCanBeDemoted() {
+        dataAccess.save(new User("admin2", "pw", "Ada Two", Role.ADMIN, false));
+
+        interactor.execute(new ChangeUserRoleInputData("admin2", "PLAYER"));
+
+        assertNull(presenter.error);
+        assertEquals(Role.PLAYER, dataAccess.get("admin2").getRole());
+    }
+
+    @Test
+    void theLastActiveAdministratorIsNotDemoted() {
+        // The list was read after the caller's own account changed in another client,
+        // so the target is the only active administrator it shows.
+        final InMemoryUserDataAccessObject store = new InMemoryUserDataAccessObject() {
+            @Override
+            public List<User> getAllUsers() {
+                return List.of(new User("admin2", "pw", "Ada Two", Role.ADMIN));
+            }
+        };
+        store.save(new User("admin1", "pw", "Ada Admin", Role.ADMIN));
+        store.save(new User("admin2", "pw", "Ada Two", Role.ADMIN));
+
+        new ChangeUserRoleInteractor(store, presenter, session)
+                .execute(new ChangeUserRoleInputData("admin2", "PLAYER"));
+
+        assertEquals(AdminPolicy.LAST_ADMIN, presenter.error);
+        assertNull(presenter.success);
+        assertEquals(Role.ADMIN, store.get("admin2").getRole());
+    }
+
+    @Test
+    void ifTheUndoFailsTheAdministratorIsToldWhoLostTheRole() {
+        final RacingStore store = seeded();
+        store.runAfterTheFirstWrite(() -> store.save(
+                new User("admin1", "pw", "Ada Admin", Role.ADMIN, false)));
+        store.failWritesFrom(2);
+
+        new ChangeUserRoleInteractor(store, presenter, session)
+                .execute(new ChangeUserRoleInputData("admin2", "PLAYER"));
+
+        assertNull(presenter.success);
+        assertTrue(presenter.error.startsWith(AdminPolicy.LAST_ADMIN), presenter.error);
+        assertTrue(presenter.error.contains("admin2 is no longer an administrator"),
+                presenter.error);
+        assertEquals(Role.PLAYER, store.get("admin2").getRole());
+    }
+
     private RacingStore seeded() {
         final RacingStore store = new RacingStore();
         store.save(new User("admin1", "pw", "Ada Admin", Role.ADMIN));

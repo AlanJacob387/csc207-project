@@ -66,4 +66,43 @@ class LogoutInteractorTest {
         assertNull(presenter.success);
         assertFalse(session.isLoggedIn());
     }
+
+    @Test
+    void aBlankSignedInNameCountsAsSignedOut() {
+        assertNotSignedIn("");
+    }
+
+    @Test
+    void aMissingSignedInNameCountsAsSignedOut() {
+        assertNotSignedIn(null);
+    }
+
+    private void assertNotSignedIn(String username) {
+        final use_case.current_user.CurrentUserInterface blank =
+                new use_case.current_user.CurrentUserInterface() {
+                    @Override
+                    public String getCurrentUsername() {
+                        return username;
+                    }
+
+                    @Override
+                    public Role getCurrentRole() {
+                        return null;
+                    }
+
+                    @Override
+                    public void setCurrentUser(User user) {
+                    }
+
+                    @Override
+                    public void clearCurrentUser() {
+                        throw new AssertionError("there is nobody to sign out");
+                    }
+                };
+
+        new LogoutInteractor(blank, presenter).execute();
+
+        assertEquals("You are not signed in.", presenter.error);
+        assertNull(presenter.success);
+    }
 }

@@ -242,4 +242,23 @@ class DatabaseSettingsInteractorTest {
                 presenter.result.getMessage());
         assertTrue(presenter.result.getMessage().contains("Access denied"));
     }
+
+    @Test
+    void savingRefusedValuesWritesNothing() {
+        interactor.save(new DatabaseSettingsInputData(URL, ""));
+
+        assertFalse(presenter.result.isOk());
+        assertEquals("Enter both a project URL and a publishable key.",
+                presenter.result.getMessage());
+        assertTrue(calls.isEmpty(), "refused values must not reach the settings file");
+    }
+
+    @Test
+    void missingValuesAreTreatedAsBlank() {
+        interactor.test(new DatabaseSettingsInputData(null, null));
+
+        assertEquals("Enter both a project URL and a publishable key.",
+                presenter.result.getMessage());
+        assertTrue(calls.isEmpty());
+    }
 }

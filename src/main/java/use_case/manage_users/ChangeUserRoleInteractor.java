@@ -95,10 +95,12 @@ public class ChangeUserRoleInteractor implements ChangeUserRoleInputBoundary {
             presenter.prepareFailView(AccountListReport.unrefreshed(done, ex));
             return;
         }
-        if (target.getRole() == Role.ADMIN && target.isActive() && role != Role.ADMIN
+        if (target.getRole() == Role.ADMIN && target.isActive()
                 && !AdminPolicy.hasActiveAdmin(accounts)) {
             // See DeactivateUserInteractor: the check before the write can be raced, so
-            // the write is taken back when it left no active administrator.
+            // the write is taken back when it left no active administrator. The new
+            // role is never ADMIN here: an administrator given ADMIN again was refused
+            // above as already having the role.
             try {
                 dataAccess.updateRole(username, Role.ADMIN);
                 presenter.prepareFailView(AdminPolicy.LAST_ADMIN);

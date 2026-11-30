@@ -107,6 +107,22 @@ class SignupInteractorTest {
     }
 
     @Test
+    void aUsernameWithoutAPasswordFails() {
+        interactor.execute(new SignupInputData("newbie", "", "", "New Bie", "PLAYER"));
+
+        assertEquals("Choose a username and a password.", presenter.error);
+        assertNull(dataAccess.get("newbie"));
+    }
+
+    @Test
+    void missingFieldsAreTreatedAsBlank() {
+        interactor.execute(new SignupInputData(null, null, null, null, "PLAYER"));
+
+        assertEquals("Choose a username and a password.", presenter.error);
+        assertNull(presenter.success);
+    }
+
+    @Test
     void aShortPasswordIsRefusedWithTheRule() {
         interactor.execute(new SignupInputData("newbie", "pw", "pw", "New Bie", "PLAYER"));
 

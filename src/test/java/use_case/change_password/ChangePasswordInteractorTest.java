@@ -108,6 +108,87 @@ class ChangePasswordInteractorTest {
     }
 
     @Test
+    void anyOneBlankFieldFails() {
+        interactor.execute(new ChangePasswordInputData("oldpass1", "", "newpass1"));
+        assertEquals("Fill in all three password fields.", presenter.error);
+
+        interactor.execute(new ChangePasswordInputData("oldpass1", "newpass1", ""));
+        assertEquals("Fill in all three password fields.", presenter.error);
+        assertEquals("oldpass1", dataAccess.get("coach1").getPassword());
+    }
+
+    @Test
+    void missingFieldsAreTreatedAsBlank() {
+        interactor.execute(new ChangePasswordInputData(null, null, null));
+
+        assertEquals("Fill in all three password fields.", presenter.error);
+    }
+
+    @Test
+    void aBlankOrMissingSignedInNameCountsAsSignedOut() {
+        new ChangePasswordInteractor(dataAccess, presenter, new FixedUser(""))
+                .execute(new ChangePasswordInputData("oldpass1", "newpass1", "newpass1"));
+        assertEquals("You must be signed in to change your password.", presenter.error);
+
+        presenter.error = null;
+        new ChangePasswordInteractor(dataAccess, presenter, new FixedUser(null))
+                .execute(new ChangePasswordInputData("oldpass1", "newpass1", "newpass1"));
+        assertEquals("You must be signed in to change your password.", presenter.error);
+        assertEquals("oldpass1", dataAccess.get("coach1").getPassword());
+    }
+
+    @Test
+    void aFailedSaveIsReportedAndTheOldPasswordStillWorks() {
+        final ChangePasswordUserDataAccessInterface unwritable =
+                new ChangePasswordUserDataAccessInterface() {
+                    @Override
+                    public User get(String username) {
+                        return dataAccess.get(username);
+                    }
+
+                    @Override
+                    public void save(User user) {
+                        throw new IllegalStateException("the disk is full");
+                    }
+                };
+
+        new ChangePasswordInteractor(unwritable, presenter, session)
+                .execute(new ChangePasswordInputData("oldpass1", "newpass1", "newpass1"));
+
+        assertEquals("Could not save the new password: the disk is full", presenter.error);
+        assertNull(presenter.success);
+        assertEquals("oldpass1", dataAccess.get("coach1").getPassword());
+    }
+
+    /** A session port that always reports the same username, which may be blank or null. */
+    private static class FixedUser implements use_case.current_user.CurrentUserInterface {
+
+        private final String username;
+
+        FixedUser(String username) {
+            this.username = username;
+        }
+
+        @Override
+        public String getCurrentUsername() {
+            return username;
+        }
+
+        @Override
+        public Role getCurrentRole() {
+            return null;
+        }
+
+        @Override
+        public void setCurrentUser(User user) {
+        }
+
+        @Override
+        public void clearCurrentUser() {
+        }
+    }
+
+    @Test
     void aSignedOutUserCannotChangeAPassword() {
         session.clearCurrentUser();
 

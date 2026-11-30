@@ -133,6 +133,14 @@ class CreateUserInteractorTest {
     }
 
     @Test
+    void missingFieldsAreTreatedAsBlank() {
+        interactor.execute(new CreateUserInputData(null, null, null, null, "PLAYER"));
+
+        assertEquals("Choose a username and a password.", presenter.error);
+        assertNull(presenter.success);
+    }
+
+    @Test
     void mismatchedPasswordsAreRefused() {
         interactor.execute(input("player9", "", "secretpass", "secret2", Role.PLAYER));
 

@@ -235,6 +235,37 @@ class DeactivateUserInteractorTest {
                 "only the status is written, so the newer credential survives");
     }
 
+    @Test
+    void aMissingOrBlankUsernameIsRefused() {
+        interactor.execute(new DeactivateUserInputData(null));
+        assertEquals("Choose an account from the list.", presenter.error);
+
+        interactor.execute(new DeactivateUserInputData("   "));
+        assertEquals("Choose an account from the list.", presenter.error);
+        assertNull(presenter.success);
+    }
+
+    @Test
+    void theLastActiveAdministratorIsNotDeactivated() {
+        // The list was read after the caller's own account changed in another client,
+        // so the target is the only active administrator it shows.
+        final InMemoryUserDataAccessObject store = new InMemoryUserDataAccessObject() {
+            @Override
+            public List<User> getAllUsers() {
+                return List.of(new User("admin2", "pw", "Ada Two", Role.ADMIN));
+            }
+        };
+        store.save(new User("admin1", "pw", "Ada Admin", Role.ADMIN));
+        store.save(new User("admin2", "pw", "Ada Two", Role.ADMIN));
+
+        new DeactivateUserInteractor(store, presenter, session)
+                .execute(new DeactivateUserInputData("admin2"));
+
+        assertEquals(AdminPolicy.LAST_ADMIN, presenter.error);
+        assertNull(presenter.success);
+        assertTrue(store.get("admin2").isActive());
+    }
+
     private RacingStore seeded() {
         final RacingStore store = new RacingStore();
         store.save(new User("admin1", "pw", "Ada Admin", Role.ADMIN));

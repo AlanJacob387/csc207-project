@@ -73,6 +73,32 @@ public class ChangePasswordViewTest {
     }
 
     @Test
+    void theProfileCardFollowsWhoIsSignedIn() {
+        final Session session = new Session();
+        final ChangePasswordView view =
+                new ChangePasswordView(new ChangePasswordViewModel(), session);
+        assertEquals("Not signed in |   | ", view.profile());
+
+        session.setCurrentUser(userFactory.create("alice", PASSWORD, "Alice Archer", Role.COACH));
+        assertEquals("Alice Archer | alice | COACH", view.profile());
+
+        session.clearCurrentUser();
+        assertEquals("Not signed in |   | ", view.profile());
+    }
+
+    @Test
+    void aRefusalAndASuccessAreShownInTheMessageLine() {
+        final ChangePasswordViewModel viewModel = new ChangePasswordViewModel();
+        final ChangePasswordView view = new ChangePasswordView(viewModel, new Session());
+
+        viewModel.setErrorMessage("The current password is incorrect.");
+        assertEquals("The current password is incorrect.", view.status());
+
+        viewModel.setSuccessMessage("Password changed.");
+        assertEquals("Password changed.", view.status());
+    }
+
+    @Test
     void feedbackFromThePreviousUserDoesNotSurviveTheSessionChange() {
         final Session session = new Session();
         final ChangePasswordViewModel viewModel = new ChangePasswordViewModel();

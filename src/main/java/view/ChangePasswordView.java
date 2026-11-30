@@ -1,17 +1,15 @@
 package view;
 
-import java.awt.Color;
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.Insets;
+import java.awt.GridLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -19,17 +17,19 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 
+import entity.AccountRules;
 import interface_adapter.Session;
 import interface_adapter.change_password.ChangePasswordController;
 import interface_adapter.change_password.ChangePasswordViewModel;
 
 /**
- * Swing view for the Account page, where a signed-in user changes their own
- * password.
+ * Swing view for the Account page: who is signed in, and a form to change their
+ * own password.
  *
  * The page only collects input and shows messages: the Change Password use case
  * decides whether the change is allowed, and it takes the username from the
- * current-user port rather than from this view.
+ * current-user port rather than from this view. The profile card only shows what
+ * the session already holds.
  *
  * The page is created once and reused across sessions, so it watches the
  * session and empties itself whenever the signed-in user changes. Otherwise a
@@ -37,19 +37,21 @@ import interface_adapter.change_password.ChangePasswordViewModel;
  */
 public class ChangePasswordView extends JPanel implements PropertyChangeListener {
 
-    private static final int FIELD_WIDTH = 320;
-    private static final int FIELD_HEIGHT = 30;
-    private static final Color ERROR = new Color(180, 30, 30);
-    private static final Color SUCCESS = new Color(22, 101, 52);
-    private static final Color LABEL_INK = new Color(90, 98, 110);
+    private static final long serialVersionUID = 1L;
 
     private final ChangePasswordViewModel viewModel;
+    private final Session session;
     private ChangePasswordController controller;
 
-    private final JPasswordField currentPasswordField = new JPasswordField(18);
-    private final JPasswordField newPasswordField = new JPasswordField(18);
-    private final JPasswordField repeatNewPasswordField = new JPasswordField(18);
-    private final JLabel messageLabel = new JLabel(" ");
+    private final JPasswordField currentPasswordField = UiStyle.field(new JPasswordField(18));
+    private final JPasswordField newPasswordField = UiStyle.field(new JPasswordField(18));
+    private final JPasswordField repeatNewPasswordField = UiStyle.field(new JPasswordField(18));
+    private final MessageBanner messageBanner = new MessageBanner();
+
+    private final InitialsAvatar avatar = new InitialsAvatar(64, 22);
+    private final JLabel nameLabel = UiStyle.label(" ", Font.BOLD, 18, UiStyle.INK);
+    private final JLabel usernameLabel = UiStyle.label(" ", Font.PLAIN, 13, UiStyle.MUTED);
+    private final RoleBadge roleBadge = new RoleBadge(null);
 
     /**
      * Creates the page.
@@ -59,13 +61,24 @@ public class ChangePasswordView extends JPanel implements PropertyChangeListener
      */
     public ChangePasswordView(ChangePasswordViewModel viewModel, Session session) {
         this.viewModel = viewModel;
+        this.session = session;
         this.viewModel.addPropertyChangeListener(this);
         session.addPropertyChangeListener(this::onSessionChanged);
 
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBackground(Color.WHITE);
-        setBorder(BorderFactory.createEmptyBorder(32, 48, 32, 48));
-        add(buildContent());
+        // The header and the cards sit together in the middle of the page, so a
+        // tall window shows even space around them instead of an empty lower half.
+        setLayout(new GridBagLayout());
+        setBackground(UiStyle.PAGE);
+        setBorder(UiStyle.pad(28, 32, 28, 32));
+
+        final JPanel block = UiStyle.stack();
+        block.add(buildHeader());
+        block.add(UiStyle.gap(20));
+        block.add(buildCards());
+        add(block);
+
+        showProfile();
+        UiStyle.relayoutWhenShown(this);
     }
 
     /**
@@ -77,86 +90,89 @@ public class ChangePasswordView extends JPanel implements PropertyChangeListener
         this.controller = controller;
     }
 
-    private JPanel buildContent() {
-        final JPanel content = new JPanel();
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setBackground(Color.WHITE);
-        content.setAlignmentX(Component.LEFT_ALIGNMENT);
+    private JComponent buildHeader() {
+        final JPanel header = UiStyle.stack();
+        header.add(UiStyle.label("Account", Font.BOLD, 24, UiStyle.INK));
+        header.add(UiStyle.gap(4));
+        header.add(UiStyle.label("Your profile and password.", Font.PLAIN, 14, UiStyle.MUTED));
+        return header;
+    }
 
-        final JLabel title = new JLabel("Account");
-        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 24));
-        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+    /** The profile card and the password card side by side, top aligned. */
+    private JComponent buildCards() {
+        final JPanel row = UiStyle.clear(null);
+        row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+        row.add(buildProfileCard());
+        row.add(UiStyle.hgap(20));
+        row.add(buildPasswordCard());
+        return row;
+    }
 
-        final JLabel subtitle = new JLabel("Change your password");
-        subtitle.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
-        subtitle.setForeground(LABEL_INK);
-        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+    private JComponent buildProfileCard() {
+        final JPanel card = new UiStyle.FixedWidthCard(new BorderLayout(), 12, 300);
+        card.setBorder(UiStyle.pad(24, 24, 24, 24));
+        card.setAlignmentY(Component.TOP_ALIGNMENT);
+        final JPanel content = UiStyle.stack();
+        avatar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        content.add(avatar);
+        content.add(UiStyle.gap(14));
+        content.add(nameLabel);
+        content.add(UiStyle.gap(2));
+        content.add(usernameLabel);
+        content.add(UiStyle.gap(12));
+        final JPanel badgeRow = UiStyle.clear(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        badgeRow.add(roleBadge);
+        content.add(badgeRow);
+        content.add(UiStyle.gap(16));
+        content.add(UiStyle.label("Only an administrator can change your role.",
+                Font.PLAIN, 12, UiStyle.MUTED));
+        card.add(content, BorderLayout.NORTH);
+        return card;
+    }
 
-        messageLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        messageLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+    private JComponent buildPasswordCard() {
+        final JPanel card = new UiStyle.FixedWidthCard(new BorderLayout(), 12, 560);
+        card.setBorder(UiStyle.pad(24, 24, 24, 24));
+        card.setAlignmentY(Component.TOP_ALIGNMENT);
+        final JPanel form = UiStyle.stack();
+        form.add(UiStyle.label("Change password", Font.BOLD, 16, UiStyle.INK));
+        form.add(UiStyle.gap(18));
+        form.add(UiStyle.fieldBlock("Current password", currentPasswordField));
+        form.add(UiStyle.gap(14));
 
-        final JButton changeButton = new JButton("Change Password");
-        changeButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-        changeButton.setPreferredSize(new Dimension(FIELD_WIDTH, 36));
+        final JPanel pair = UiStyle.clear(new GridLayout(1, 2, UiStyle.px(14), 0));
+        pair.add(UiStyle.fieldBlock("New password", newPasswordField));
+        pair.add(UiStyle.fieldBlock("Repeat new password", repeatNewPasswordField));
+        form.add(pair);
+        form.add(UiStyle.gap(6));
+        form.add(UiStyle.label("At least " + AccountRules.PASSWORD_MIN + " characters.",
+                Font.PLAIN, 12, UiStyle.MUTED));
+        form.add(UiStyle.gap(16));
+        form.add(messageBanner);
+        form.add(UiStyle.gap(4));
+
+        final JButton changeButton = UiStyle.primaryButton("Change password");
         changeButton.addActionListener(e -> onChange());
+        // Enter in the last field submits too.
+        repeatNewPasswordField.addActionListener(e -> onChange());
+        final JPanel buttonRow = UiStyle.clear(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttonRow.add(changeButton);
+        form.add(buttonRow);
 
-        content.add(title);
-        content.add(Box.createVerticalStrut(4));
-        content.add(subtitle);
-        content.add(Box.createVerticalStrut(22));
-        content.add(buildForm());
-        content.add(Box.createVerticalStrut(14));
-        content.add(messageLabel);
-        content.add(Box.createVerticalStrut(14));
-        content.add(changeButton);
-        return content;
+        card.add(form, BorderLayout.NORTH);
+        return card;
     }
 
-    /** Lays the three password fields out with a small label above each. */
-    private JPanel buildForm() {
-        final JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(Color.WHITE);
-        form.setAlignmentX(Component.LEFT_ALIGNMENT);
-        form.setMaximumSize(new Dimension(FIELD_WIDTH, Integer.MAX_VALUE));
-
-        int row = 0;
-        row = addField(form, row, "Current password", currentPasswordField);
-        row = addField(form, row, "New password", newPasswordField);
-        addField(form, row, "Repeat new password", repeatNewPasswordField);
-        return form;
-    }
-
-    /**
-     * Adds one label and the field beneath it.
-     *
-     * @param form      the form panel
-     * @param row       the grid row to start at
-     * @param labelText the label above the field
-     * @param field     the input component
-     * @return the next free grid row
-     */
-    private static int addField(JPanel form, int row, String labelText, JComponent field) {
-        final GridBagConstraints labelConstraints = new GridBagConstraints();
-        labelConstraints.gridx = 0;
-        labelConstraints.gridy = row;
-        labelConstraints.anchor = GridBagConstraints.WEST;
-        labelConstraints.fill = GridBagConstraints.HORIZONTAL;
-        labelConstraints.weightx = 1;
-        labelConstraints.insets = new Insets(row == 0 ? 0 : 10, 0, 3, 0);
-
-        final JLabel label = new JLabel(labelText);
-        label.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        label.setForeground(LABEL_INK);
-        form.add(label, labelConstraints);
-
-        final GridBagConstraints fieldConstraints = new GridBagConstraints();
-        fieldConstraints.gridx = 0;
-        fieldConstraints.gridy = row + 1;
-        fieldConstraints.fill = GridBagConstraints.HORIZONTAL;
-        fieldConstraints.weightx = 1;
-        field.setPreferredSize(new Dimension(FIELD_WIDTH, FIELD_HEIGHT));
-        form.add(field, fieldConstraints);
-        return row + 2;
+    /** Fills the profile card from the session, or empties it when nobody is signed in. */
+    private void showProfile() {
+        final String username = session.getCurrentUsername();
+        final boolean signedIn = username != null && !username.isEmpty();
+        final String displayName = signedIn ? session.getDisplayName() : "";
+        avatar.show(displayName, signedIn ? username : "", true);
+        nameLabel.setText(signedIn && displayName != null && !displayName.isBlank()
+                ? displayName : signedIn ? username : "Not signed in");
+        usernameLabel.setText(signedIn ? username : " ");
+        roleBadge.show(signedIn ? session.getCurrentRole() : null);
     }
 
     /**
@@ -167,6 +183,7 @@ public class ChangePasswordView extends JPanel implements PropertyChangeListener
     private void onSessionChanged(PropertyChangeEvent evt) {
         if ("session".equals(evt.getPropertyName())) {
             reset();
+            showProfile();
         }
     }
 
@@ -180,18 +197,17 @@ public class ChangePasswordView extends JPanel implements PropertyChangeListener
         currentPasswordField.setText("");
         newPasswordField.setText("");
         repeatNewPasswordField.setText("");
-        messageLabel.setForeground(LABEL_INK);
-        messageLabel.setText(" ");
+        messageBanner.clear();
         viewModel.clear();
     }
 
     /** Presses the button: hands the three fields to the use case. */
     void onChange() {
         if (controller == null) {
-            showMessage("Change password is not wired up in this preview.", ERROR);
+            messageBanner.showError("Change password is not wired up in this preview.");
             return;
         }
-        messageLabel.setText(" ");
+        messageBanner.clear();
         controller.execute(
                 new String(currentPasswordField.getPassword()),
                 new String(newPasswordField.getPassword()),
@@ -228,26 +244,40 @@ public class ChangePasswordView extends JPanel implements PropertyChangeListener
         };
     }
 
-    private void showMessage(String text, Color colour) {
-        messageLabel.setForeground(colour);
-        messageLabel.setText(text);
+    /**
+     * Reads back the profile card as one line, for tests.
+     *
+     * @return the name, the username and the role shown
+     */
+    String profile() {
+        return nameLabel.getText() + " | " + usernameLabel.getText() + " | "
+                + (roleBadge.isVisible() ? roleBadge.getText() : "");
+    }
+
+    /**
+     * Reads back the message line, for tests.
+     *
+     * @return the message shown, or a single space
+     */
+    String status() {
+        return messageBanner.message();
     }
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
         final String error = viewModel.getErrorMessage();
         if (!error.isEmpty()) {
-            showMessage(error, ERROR);
+            messageBanner.showError(error);
             return;
         }
         final String success = viewModel.getSuccessMessage();
         if (!success.isEmpty()) {
-            showMessage(success, SUCCESS);
+            messageBanner.showSuccess(success);
             currentPasswordField.setText("");
             newPasswordField.setText("");
             repeatNewPasswordField.setText("");
             return;
         }
-        messageLabel.setText(" ");
+        messageBanner.clear();
     }
 }

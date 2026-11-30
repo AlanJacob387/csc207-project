@@ -627,7 +627,9 @@ public class AppBuilder {
     public AppBuilder addChangePasswordView() {
         changePasswordViewModel = new ChangePasswordViewModel();
         changePasswordView = new ChangePasswordView(changePasswordViewModel, session);
-        appShell.addPage("Account", pad(changePasswordView));
+        // Added as it is, like Manage Users: the page paints its own background and
+        // padding, and a wrapper would pin it to the top over a white frame.
+        appShell.addPage("Account", changePasswordView);
         return this;
     }
 

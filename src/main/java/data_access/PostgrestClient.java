@@ -81,6 +81,31 @@ final class PostgrestClient {
     }
 
     /**
+     * Reads the rows where one column has a value, ignoring capital letters.
+     *
+     * PostgREST has no case-insensitive equality, so this sends an {@code ilike}
+     * pattern with the LIKE wildcards ({@code %}, {@code _}) and the escape
+     * character escaped, which leaves a pattern that only matches the value
+     * itself. PostgREST also reads {@code *} as a wildcard and offers no escape
+     * for it, so a value holding one falls back to an exact match; no valid
+     * username contains it.
+     *
+     * @param limit the maximum number of rows, or 0 for no limit
+     */
+    JSONArray selectWhereIgnoringCase(String table, String column, String value, int limit) {
+        if (value.indexOf('*') >= 0) {
+            return selectWhere(table, column, value, limit);
+        }
+        final String pattern = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        HttpUrl.Builder url = tableUrl(table).addQueryParameter("select", SELECT_ALL)
+                .addQueryParameter(column, "ilike." + pattern);
+        if (limit > 0) {
+            url = url.addQueryParameter("limit", Integer.toString(limit));
+        }
+        return parseArray(execute(request(url.build()).get().build(), "the read from " + table));
+    }
+
+    /**
      * Adds an equality filter to a route, so every filtered read goes through one
      * place and no caller has to remember how a value has to be written.
      *
@@ -335,8 +360,14 @@ final class PostgrestClient {
         return shown;
     }
 
-    /** Thrown when a strict insert finds the key already stored. */
-    static final class Conflict extends RuntimeException {
+    /**
+     * Thrown when a strict insert finds the key already stored.
+     *
+     * It is an IllegalStateException so a caller that does not translate it into
+     * its own failure still reports it: the use cases handle IllegalStateException
+     * and UncheckedIOException, and anything else escapes them with no message.
+     */
+    static final class Conflict extends IllegalStateException {
 
         private static final long serialVersionUID = 1L;
 

@@ -18,8 +18,10 @@ import com.sun.net.httpserver.HttpServer;
 /**
  * Runs the store contract against the hosted store, behind a stub that behaves
  * like the one table the contract uses: a POST without an on_conflict parameter
- * inserts and answers 409 for a username it already holds, a POST with one
- * replaces, and a GET filters on {@code username=eq.…} or returns every row.
+ * inserts and answers 409 for a username it already holds in any capitalisation
+ * (the schema's unique index on lower("username")), a POST with one replaces,
+ * and a GET filters on {@code username=eq.…}, on an escaped
+ * {@code username=ilike.…}, or returns every row.
  *
  * That is enough of PostgREST for the contract to mean something, and it keeps
  * the run offline: no account, no network, no bill.
@@ -91,7 +93,7 @@ class HostedStoreContractTest extends AppDataStoreContractTest {
                 rows.put(username, row);
                 respond(exchange, 201, "");
             }
-            else if (rows.containsKey(username)) {
+            else if (rows.keySet().stream().anyMatch(username::equalsIgnoreCase)) {
                 respond(exchange, 409, "{\"code\":\"23505\",\"message\":\"duplicate key\"}");
             }
             else {
@@ -112,22 +114,50 @@ class HostedStoreContractTest extends AppDataStoreContractTest {
 
         /** Applies the username filter the store asked for, if any. */
         private JSONArray select(String query) {
-            final String marker = "username=eq.";
+            final String exact = filterValue(query, "username=eq.");
+            final String pattern = filterValue(query, "username=ilike.");
+            final String ignoringCase = pattern == null ? null : unescapeLike(pattern);
             final JSONArray selected = new JSONArray();
-            String wanted = null;
-            if (query.contains(marker)) {
-                wanted = query.substring(query.indexOf(marker) + marker.length());
-                final int end = wanted.indexOf('&');
-                if (end >= 0) {
-                    wanted = wanted.substring(0, end);
-                }
-            }
             for (JSONObject row : rows.values()) {
-                if (wanted == null || wanted.equals(row.getString("username"))) {
+                final String username = row.getString("username");
+                if (exact != null ? exact.equals(username)
+                        : ignoringCase == null || ignoringCase.equalsIgnoreCase(username)) {
                     selected.put(row);
                 }
             }
             return selected;
+        }
+
+        /** The value after a filter's operator, or null when the filter is absent. */
+        private static String filterValue(String query, String marker) {
+            if (!query.contains(marker)) {
+                return null;
+            }
+            String value = query.substring(query.indexOf(marker) + marker.length());
+            final int end = value.indexOf('&');
+            return end >= 0 ? value.substring(0, end) : value;
+        }
+
+        /**
+         * Reads an ilike pattern that holds no wildcards, the only kind the store
+         * sends: each backslash makes the next character literal. An unescaped
+         * wildcard fails the test, because real PostgREST would match more rows.
+         */
+        private static String unescapeLike(String pattern) {
+            final StringBuilder literal = new StringBuilder();
+            for (int i = 0; i < pattern.length(); i++) {
+                final char c = pattern.charAt(i);
+                if (c == '\\' && i + 1 < pattern.length()) {
+                    literal.append(pattern.charAt(++i));
+                }
+                else if (c == '%' || c == '_' || c == '*') {
+                    throw new AssertionError("unescaped wildcard in ilike pattern: " + pattern);
+                }
+                else {
+                    literal.append(c);
+                }
+            }
+            return literal.toString();
         }
 
         private static void respond(HttpExchange exchange, int status, String body)

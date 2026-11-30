@@ -93,6 +93,16 @@ create table if not exists public.event_notifications (
     "createdAt"      text not null
 );
 
+-- Usernames that differ only in capital letters are one account: sign-up and
+-- the administrator's Create User refuse Coach1 while coach1 exists. The app
+-- checks first; this index makes the database refuse it too, so two sign-ups
+-- at the same moment cannot both get through. Login still matches the exact
+-- stored spelling. If creating it fails, find the clashing rows with
+--   select lower("username"), array_agg("username") from public.users
+--   group by 1 having count(*) > 1;
+create unique index if not exists users_username_lower_key
+    on public.users (lower("username"));
+
 -- Helpful indexes for the reads the app actually performs.
 create index if not exists events_team_idx
     on public.events ("teamId", "dateTime");

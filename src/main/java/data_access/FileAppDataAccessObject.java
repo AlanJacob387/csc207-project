@@ -126,11 +126,20 @@ public class FileAppDataAccessObject implements AppDataStore {
 
     @Override
     public synchronized boolean existsByName(String username) {
-        return users.containsKey(username);
+        if (username == null || username.isEmpty()) {
+            return false;
+        }
+        for (String stored : users.keySet()) {
+            if (stored.equalsIgnoreCase(username)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
-     * Stores a new account, refusing a username that is already taken.
+     * Stores a new account, refusing a username that is already taken, including
+     * one that differs only in capital letters.
      *
      * @param user the account to create
      * @throws DuplicateUsernameException when that username is already stored
@@ -139,7 +148,7 @@ public class FileAppDataAccessObject implements AppDataStore {
     @Override
     public synchronized void createUser(User user) {
         final String username = user.getUsername();
-        if (users.containsKey(username)) {
+        if (existsByName(username)) {
             throw new DuplicateUsernameException(username);
         }
         users.put(username, user);

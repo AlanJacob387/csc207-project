@@ -100,6 +100,17 @@ class ReactivateUserInteractorTest {
     }
 
     @Test
+    void aMissingOrBlankUsernameIsRefused() {
+        interactor.execute(new ReactivateUserInputData(null));
+        assertEquals("Choose an account from the list.", presenter.error);
+
+        interactor.execute(new ReactivateUserInputData("   "));
+        assertEquals("Choose an account from the list.", presenter.error);
+        assertNull(presenter.success);
+        assertFalse(dataAccess.get("player1").isActive());
+    }
+
+    @Test
     void aBrokenStoreIsReportedInsteadOfThrown() {
         final ManageUsersDataAccessInterface broken = new ManageUsersDataAccessInterface() {
             @Override

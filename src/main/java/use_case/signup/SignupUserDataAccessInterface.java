@@ -13,10 +13,11 @@ import use_case.accounts.CreateAccountDataAccessInterface;
 public interface SignupUserDataAccessInterface extends CreateAccountDataAccessInterface {
 
     /**
-     * Checks whether a username is already taken.
+     * Checks whether a username is already taken, ignoring capital letters, so
+     * {@code Coach1} counts as taken when {@code coach1} exists.
      *
      * @param username the username to check
-     * @return true if a user with that username already exists
+     * @return true if a user with that username exists in any capitalisation
      */
     boolean existsByName(String username);
 }

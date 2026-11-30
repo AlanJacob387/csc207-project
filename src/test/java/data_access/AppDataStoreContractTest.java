@@ -72,6 +72,30 @@ abstract class AppDataStoreContractTest {
     }
 
     @Test
+    void aUsernameThatDiffersOnlyInCapitalLettersIsTaken() {
+        final AppDataStore store = newStore();
+        store.createUser(account("coach1", "Casey Coach", Role.COACH));
+
+        assertTrue(store.existsByName("Coach1"));
+        assertTrue(store.existsByName("COACH1"));
+        assertThrows(DuplicateUsernameException.class,
+                () -> store.createUser(account("Coach1", "Impostor", Role.COACH)));
+
+        assertEquals(1, store.getAllUsers().size(), "the refused account must not be stored");
+        assertNull(store.get("Coach1"), "reading an account still uses the exact stored spelling");
+    }
+
+    @Test
+    void anUnderscoreInAUsernameIsNotAWildcard() {
+        final AppDataStore store = newStore();
+        store.createUser(account("pat_smith", "Pat Smith", Role.PLAYER));
+
+        assertTrue(store.existsByName("Pat_Smith"));
+        assertFalse(store.existsByName("patxsmith"),
+                "an underscore must only match an underscore");
+    }
+
+    @Test
     void savingAnAccountReplacesTheStoredOne() {
         final AppDataStore store = newStore();
         store.createUser(account("p1", "Pat Player", Role.PLAYER));

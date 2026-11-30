@@ -161,6 +161,21 @@ class SupabaseAppDataAccessObjectTest {
     }
 
     @Test
+    void theTakenCheckIgnoresCapitalLettersAndEscapesTheLikeWildcards() {
+        assertFalse(store.existsByName("Pat_Smith%"));
+
+        assertEquals("select=*&username=ilike.Pat\\_Smith\\%&limit=1", only().query,
+                "ilike ignores capital letters; the escapes keep _ and % literal");
+    }
+
+    @Test
+    void aNameWithAnAsteriskIsCheckedExactlyBecausePostgrestCannotEscapeIt() {
+        assertFalse(store.existsByName("pat*"));
+
+        assertEquals("select=*&username=eq.pat*&limit=1", only().query);
+    }
+
+    @Test
     void savingAUserUpsertsOnTheUsername() {
         store.save(new User("p1", "hash", "Pat", Role.PLAYER, false));
 
@@ -333,6 +348,20 @@ class SupabaseAppDataAccessObjectTest {
         assertTrue(refused.getMessage().startsWith("The event was saved, but its notification"),
                 refused.getMessage());
         assertEquals("/rest/v1/events", recorded.get(2).path, "the event itself was written first");
+    }
+
+    @Test
+    void aDuplicateNotificationIsReportedLikeAnyOtherRefusedWrite() {
+        routeBodies.put("/rest/v1/teams", "[" + TEAM_ROW + "]");
+        routeStatuses.put("/rest/v1/event_notifications", 409);
+        routeBodies.put("/rest/v1/event_notifications",
+                "{\"code\":\"23505\",\"message\":\"duplicate key value\"}");
+
+        final IllegalStateException refused = assertThrows(IllegalStateException.class,
+                () -> store.saveEvent(game()));
+
+        assertTrue(refused.getMessage().startsWith("The event was saved, but its notification"),
+                "a 409 must reach the message the event use cases show: " + refused.getMessage());
     }
 
     @Test

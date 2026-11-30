@@ -125,7 +125,7 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
     @Override
     public boolean existsByName(String username) {
         return username != null && !username.isEmpty()
-                && !client.selectWhere(USERS, "username", username, 1).isEmpty();
+                && !client.selectWhereIgnoringCase(USERS, "username", username, 1).isEmpty();
     }
 
     /**
@@ -134,7 +134,8 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
      * A plain POST uses PostgREST's strict resolution, so a username that is
      * already stored answers 409 and nothing is overwritten - the same shape as
      * the announcement insert, and the reason the create check in the interactor
-     * is not the only guard.
+     * is not the only guard. The schema's unique index on lower("username") makes
+     * a name that differs only in capital letters answer 409 the same way.
      *
      * @throws DuplicateUsernameException when the database answers 409
      */

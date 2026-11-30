@@ -379,8 +379,11 @@ public class FileAppDataAccessObject implements AppDataStore {
      */
     public synchronized void createTeam(Team team) {
         final String teamId = team.getTeamId();
-        if (teams.containsKey(teamId)) {
-            throw new IllegalStateException("A team already exists with id " + teamId);
+        // Team IDs that differ only in capital letters are one team, as usernames are.
+        for (String stored : teams.keySet()) {
+            if (stored.equalsIgnoreCase(teamId)) {
+                throw new IllegalStateException("A team already exists with id " + stored);
+            }
         }
         teams.put(teamId, copyTeam(team));
         try {

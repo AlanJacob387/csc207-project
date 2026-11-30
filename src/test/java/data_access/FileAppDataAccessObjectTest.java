@@ -215,6 +215,19 @@ class FileAppDataAccessObjectTest {
     }
 
     @Test
+    void createTeamRefusesAnIdThatDiffersOnlyInCapitalLetters() {
+        final FileAppDataAccessObject dao =
+                new FileAppDataAccessObject(tempDir.resolve("app-data.json"));
+        dao.createTeam(new Team("u12", "Raptors", "Soccer", null));
+
+        final IllegalStateException thrown = assertThrows(IllegalStateException.class,
+                () -> dao.createTeam(new Team("U12", "Lions", "Hockey", null)));
+
+        assertTrue(thrown.getMessage().contains("already exists with id u12"));
+        assertNull(dao.getTeam("U12"));
+    }
+
+    @Test
     void aTeamWhoseCreationCouldNotBeWrittenIsNotKept() throws IOException {
         final Path blocker = tempDir.resolve("blocker");
         Files.writeString(blocker, "a file, not a folder");

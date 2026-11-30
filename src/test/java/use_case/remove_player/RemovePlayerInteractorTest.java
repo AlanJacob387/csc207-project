@@ -42,6 +42,7 @@ class RemovePlayerInteractorTest {
         assertNull(presenter.error);
         assertTrue(store.teams.get("t1").getPlayerUsernames().isEmpty());
         assertEquals(1, store.saveCount);
+        assertEquals("t1", presenter.success.getTeamId());
         assertEquals("player1", presenter.success.getPlayerUsername());
     }
 
@@ -76,6 +77,30 @@ class RemovePlayerInteractorTest {
         interactor.execute(new RemovePlayerInputData("admin1", "t1", "player1"));
 
         assertEquals("Only an admin can change a roster.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
+    void unknownActingUserIsRejected() {
+        interactor.execute(new RemovePlayerInputData("ghost", "t1", "player1"));
+
+        assertEquals("Only an admin can change a roster.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
+    void missingTeamOrPlayerIsRejected() {
+        interactor.execute(new RemovePlayerInputData("admin1", null, "player1"));
+        assertEquals("Choose a team and a player.", presenter.error);
+
+        presenter.error = null;
+        interactor.execute(new RemovePlayerInputData("admin1", "", "player1"));
+        assertEquals("Choose a team and a player.", presenter.error);
+
+        presenter.error = null;
+        interactor.execute(new RemovePlayerInputData("admin1", "t1", null));
+        assertEquals("Choose a team and a player.", presenter.error);
+
         assertEquals(0, store.saveCount);
     }
 

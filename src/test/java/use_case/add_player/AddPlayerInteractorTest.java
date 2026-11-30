@@ -100,6 +100,34 @@ class AddPlayerInteractorTest {
     }
 
     @Test
+    void unknownActingUserIsRejected() {
+        interactor.execute(new AddPlayerInputData("ghost", "t1", "player2"));
+
+        assertEquals("Only an admin can change a roster.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
+    void unknownPlayerIsRejected() {
+        interactor.execute(new AddPlayerInputData("admin1", "t1", "ghost"));
+
+        assertEquals("That user is not a player.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
+    void missingTeamOrPlayerIsRejected() {
+        interactor.execute(new AddPlayerInputData("admin1", null, "player2"));
+        assertEquals("Choose a team and a player.", presenter.error);
+
+        presenter.error = null;
+        interactor.execute(new AddPlayerInputData("admin1", "t1", null));
+        assertEquals("Choose a team and a player.", presenter.error);
+
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
     void blankInputIsRejected() {
         interactor.execute(new AddPlayerInputData("admin1", "", "player2"));
 

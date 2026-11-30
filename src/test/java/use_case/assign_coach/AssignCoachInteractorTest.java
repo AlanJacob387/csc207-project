@@ -97,6 +97,26 @@ class AssignCoachInteractorTest {
     }
 
     @Test
+    void unknownActingUserIsRejected() {
+        interactor.execute(new AssignCoachInputData("ghost", "t1", "coach2"));
+
+        assertEquals("Only an admin can assign coaches.", presenter.error);
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
+    void missingTeamOrCoachIsRejected() {
+        interactor.execute(new AssignCoachInputData("admin1", null, "coach2"));
+        assertEquals("Enter a team ID and a coach username.", presenter.error);
+
+        presenter.error = null;
+        interactor.execute(new AssignCoachInputData("admin1", "t1", null));
+        assertEquals("Enter a team ID and a coach username.", presenter.error);
+
+        assertEquals(0, store.saveCount);
+    }
+
+    @Test
     void blankInputIsRejected() {
         interactor.execute(new AssignCoachInputData("admin1", "t1", " "));
 

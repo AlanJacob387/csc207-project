@@ -74,6 +74,33 @@ class CreateTeamInteractorTest {
     }
 
     @Test
+    void aTeamIsCreatedNextToTeamsWithOtherIds() {
+        store.teams.put("u10", new Team("u10", "Lions", "Soccer", "coach1"));
+
+        interactor.execute(new CreateTeamInputData("admin1", "u12", "Raptors", "Basketball"));
+
+        assertNull(presenter.error);
+        assertEquals(2, store.teams.size());
+        assertEquals("u12", presenter.success.getTeamId());
+    }
+
+    @Test
+    void eachMissingDetailIsRejected() {
+        interactor.execute(new CreateTeamInputData("admin1", null, "Raptors", "Basketball"));
+        assertEquals("Enter a team ID, name and sport.", presenter.error);
+
+        presenter.error = null;
+        interactor.execute(new CreateTeamInputData("admin1", "t1", null, "Basketball"));
+        assertEquals("Enter a team ID, name and sport.", presenter.error);
+
+        presenter.error = null;
+        interactor.execute(new CreateTeamInputData("admin1", "t1", "Raptors", " "));
+        assertEquals("Enter a team ID, name and sport.", presenter.error);
+
+        assertTrue(store.teams.isEmpty());
+    }
+
+    @Test
     void blankDetailsAreRejected() {
         interactor.execute(new CreateTeamInputData("admin1", "t1", "  ", "Basketball"));
 

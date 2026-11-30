@@ -126,6 +126,16 @@ class ViewRosterInteractorTest {
     }
 
     @Test
+    void deactivatedCoachIsRejected() {
+        store.add(new User("coach1", "pw", "Coach One", Role.COACH, false));
+
+        interactor.execute(new ViewRosterInputData("coach1"));
+
+        assertNull(presenter.success);
+        assertEquals("Only admins and coaches can view rosters.", presenter.error);
+    }
+
+    @Test
     void unknownUserIsRejected() {
         interactor.execute(new ViewRosterInputData("ghost"));
 

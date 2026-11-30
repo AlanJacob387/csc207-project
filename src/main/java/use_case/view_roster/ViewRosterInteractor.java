@@ -35,7 +35,8 @@ public class ViewRosterInteractor implements ViewRosterInputBoundary {
         final List<Team> teams;
         try {
             user = dataAccess.get(inputData.getUsername());
-            if (user == null || (user.getRole() != Role.ADMIN && user.getRole() != Role.COACH)) {
+            if (user == null || !user.isActive()
+                    || (user.getRole() != Role.ADMIN && user.getRole() != Role.COACH)) {
                 presenter.prepareFailView("Only admins and coaches can view rosters.");
                 return;
             }

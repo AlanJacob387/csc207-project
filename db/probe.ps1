@@ -53,6 +53,16 @@ Show-Response 'auth health' "$base/auth/v1/health" $apiKey
 # The OpenAPI root only accepts a secret key, so 401 here means "PostgREST is alive".
 Show-Response 'rest root' "$base/rest/v1/" $apiKey
 
-foreach ($table in @('users', 'teams', 'events', 'attendance', 'announcements')) {
+foreach ($table in @(
+    'users',
+    'teams',
+    'events',
+    'attendance',
+    'announcements',
+    'event_notifications',
+    'parent_links',
+    'absence_notices',
+    'rsvps'
+)) {
     Show-Response $table "$base/rest/v1/$table`?select=*&limit=1" $apiKey
 }

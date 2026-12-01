@@ -10,7 +10,6 @@ import java.awt.Insets;
 import java.awt.event.HierarchyEvent;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -29,22 +28,19 @@ import interface_adapter.list_available_events.ListAvailableEventsController;
 import interface_adapter.list_available_events.ListAvailableEventsViewModel;
 import interface_adapter.record_attendance.RecordAttendanceController;
 import interface_adapter.record_attendance.RecordAttendanceViewModel;
-import use_case.list_available_events.AvailableEvent;
+import interface_adapter.list_available_events.EventOption;
 
 /** A single coach-facing roster for both initial attendance and later corrections. */
-public final class RecordAttendanceView extends JPanel {
+    public final class RecordAttendanceView extends JPanel {
     private static final Color ERROR_COLOR = new Color(160, 45, 45);
     private static final int NOTE_WIDTH = 29;
 
     private final RecordAttendanceController recordController;
-    private final EditAttendanceController editController;
     private final ListAvailableEventsController listController;
-    private final JComboBox<AvailableEvent> eventSelector = new JComboBox<>();
+    private final JComboBox<EventOption> eventSelector = new JComboBox<>();
     private final JPanel rosterPanel = new JPanel(new GridBagLayout());
     private final Map<String, JComboBox<AttendanceRecord.Status>> selections = new LinkedHashMap<>();
     private final Map<String, JTextArea> notesFields = new LinkedHashMap<>();
-    private final Map<String, AttendanceRecord.Status> savedStatuses = new LinkedHashMap<>();
-    private final Map<String, String> savedNotes = new LinkedHashMap<>();
     private final JLabel feedback = new JLabel(" ");
     private final JLabel countLabel = new JLabel("Select an event to load its roster.");
     private boolean repopulatingEvents;
@@ -54,7 +50,6 @@ public final class RecordAttendanceView extends JPanel {
             EditAttendanceViewModel editModel, Session session,
             ListAvailableEventsController listController, ListAvailableEventsViewModel eventModel) {
         this.recordController = recordController;
-        this.editController = editController;
         this.listController = listController;
         setLayout(new BorderLayout());
         setBackground(Color.WHITE);
@@ -97,7 +92,7 @@ public final class RecordAttendanceView extends JPanel {
             final String previousId = currentEventId();
             repopulatingEvents = true;
             eventSelector.removeAllItems();
-            for (AvailableEvent item : eventModel.getEvents()) { eventSelector.addItem(item); }
+            for (EventOption item : eventModel.getEvents()) { eventSelector.addItem(item); }
             if (previousId != null) {
                 for (int index = 0; index < eventSelector.getItemCount(); index++) {
                     if (eventSelector.getItemAt(index).getEventId().equals(previousId)) {
@@ -151,8 +146,6 @@ public final class RecordAttendanceView extends JPanel {
             Map<String, String> notes) {
         selections.clear();
         notesFields.clear();
-        savedStatuses.clear();
-        savedNotes.clear();
         rosterPanel.removeAll();
         countLabel.setText(roster.size() + (roster.size() == 1 ? " player" : " players"));
 
@@ -160,8 +153,6 @@ public final class RecordAttendanceView extends JPanel {
         for (Map.Entry<String, AttendanceRecord.Status> entry : roster.entrySet()) {
             final String player = entry.getKey();
             final String savedNote = notes.getOrDefault(player, "");
-            savedStatuses.put(player, entry.getValue());
-            savedNotes.put(player, savedNote);
 
             final GridBagConstraints nameConstraints = new GridBagConstraints();
             nameConstraints.gridx = 0;
@@ -212,47 +203,35 @@ public final class RecordAttendanceView extends JPanel {
 
     private void saveChanges() {
         final String eventId = currentEventId();
+
         if (eventId == null || selections.isEmpty()) {
             showError("Select an event with a roster first.");
             return;
         }
-        final Map<String, AttendanceRecord.Status> statuses = new LinkedHashMap<>();
-        final Map<String, String> notes = new LinkedHashMap<>();
-        String changedPlayer = null;
-        int changes = 0;
-        boolean hasUnrecordedPlayers = false;
-        for (Map.Entry<String, JComboBox<AttendanceRecord.Status>> entry : selections.entrySet()) {
+
+        final Map<String, AttendanceRecord.Status> statuses =
+                new LinkedHashMap<>();
+        final Map<String, String> notes =
+                new LinkedHashMap<>();
+
+        for (Map.Entry<String, JComboBox<AttendanceRecord.Status>> entry
+                : selections.entrySet()) {
             final String player = entry.getKey();
+
             final AttendanceRecord.Status status =
-                    (AttendanceRecord.Status) entry.getValue().getSelectedItem();
+                    (AttendanceRecord.Status)
+                            entry.getValue().getSelectedItem();
+
             if (status == null) {
                 showError("Choose an attendance status for " + player + ".");
                 return;
             }
+
             statuses.put(player, status);
-            final String note = notesFields.get(player).getText().trim();
-            notes.put(player, note);
-            if (savedStatuses.get(player) == null) { hasUnrecordedPlayers = true; }
-            if (!Objects.equals(status, savedStatuses.get(player))
-                    || !Objects.equals(note, savedNotes.get(player))) {
-                changedPlayer = player;
-                changes++;
-            }
+            notes.put(player, notesFields.get(player).getText());
         }
-        if (changes == 0) {
-            feedback.setText("No changes to save.");
-            feedback.setForeground(new Color(100, 110, 123));
-            return;
-        }
-        // A single correction of a saved record uses C2; initial or multi-player
-        // updates use C1's atomic whole-roster persistence.
-        if (changes == 1 && !hasUnrecordedPlayers) {
-            editController.execute(eventId, changedPlayer,
-                    statuses.get(changedPlayer), notes.get(changedPlayer));
-        }
-        else {
-            recordController.execute(eventId, statuses, notes);
-        }
+
+        recordController.execute(eventId, statuses, notes);
     }
 
     private void showError(String message) {
@@ -261,15 +240,13 @@ public final class RecordAttendanceView extends JPanel {
     }
 
     private String currentEventId() {
-        final AvailableEvent event = (AvailableEvent) eventSelector.getSelectedItem();
+        final EventOption event = (EventOption) eventSelector.getSelectedItem();
         return event == null ? null : event.getEventId();
     }
 
     private void clearEventState() {
         selections.clear();
         notesFields.clear();
-        savedStatuses.clear();
-        savedNotes.clear();
         rosterPanel.removeAll();
         rosterPanel.revalidate();
         rosterPanel.repaint();

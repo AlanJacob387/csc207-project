@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.Objects;
 import entity.AttendanceRecord;
 import entity.Event;
 import entity.Team;
@@ -37,6 +38,10 @@ public final class RecordAttendanceInteractor implements RecordAttendanceInputBo
             if (actor == null || actor.getRole() != Role.COACH || team == null
                     || !actor.getUsername().equals(team.getCoachUsername())) {
                 presenter.prepareFailView("Only the event team's coach can load this roster.");
+                return;
+            }
+            if (event.isCancelled()) {
+                presenter.prepareFailView("Cannot load attendance for a cancelled event.");
                 return;
             }
             final Map<String, AttendanceRecord.Status> previous = new java.util.HashMap<>();
@@ -122,8 +127,47 @@ public final class RecordAttendanceInteractor implements RecordAttendanceInputBo
                         : (notes.get(player) == null ? "" : notes.get(player).trim()));
                 records.add(record);
             }
-            dataAccess.saveAttendanceRoster(event.getEventId(), records);
-            presenter.prepareSuccessView(new RecordAttendanceOutputData(event.getEventId(), records.size()));
+            final List<AttendanceRecord> changedRecords = new ArrayList<>();
+            boolean hasUnrecordedPlayers = false;
+
+            for (AttendanceRecord record : records) {
+                final AttendanceRecord old =
+                        oldRecords.get(record.getPlayerUsername());
+
+                if (old == null) {
+                    hasUnrecordedPlayers = true;
+                    changedRecords.add(record);
+                }
+                else {
+                    final String oldNote = old.getStatsNotes() == null
+                            ? "" : old.getStatsNotes();
+                    final String newNote = record.getStatsNotes() == null
+                            ? "" : record.getStatsNotes();
+
+                    if (record.getStatus() != old.getStatus()
+                            || !Objects.equals(oldNote, newNote)) {
+                        changedRecords.add(record);
+                    }
+                }
+            }
+
+            if (changedRecords.isEmpty()) {
+                presenter.prepareSuccessView(
+                        new RecordAttendanceOutputData(event.getEventId(), 0));
+                return;
+            }
+
+            if (changedRecords.size() == 1 && !hasUnrecordedPlayers) {
+                dataAccess.updateAttendanceRecord(changedRecords.get(0));
+                presenter.prepareSuccessView(
+                        new RecordAttendanceOutputData(event.getEventId(), 1));
+            }
+            else {
+                dataAccess.saveAttendanceRoster(event.getEventId(), records);
+                presenter.prepareSuccessView(
+                        new RecordAttendanceOutputData(
+                                event.getEventId(), records.size()));
+            }
         }
         catch (IllegalStateException | UncheckedIOException ex) {
             presenter.prepareFailView("Could not record attendance: " + ex.getMessage());

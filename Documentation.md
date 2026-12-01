@@ -1436,8 +1436,8 @@ For the weather step, use a network connection and an event within the 16-day wi
 ### Glossary
 
 - **Attendance record:** The actual outcome of one player's participation in one event, recorded by the assigned coach. Allowed values are `PRESENT`, `ABSENT`, and `EXCUSED`.
-- **RSVP:** A player's intention to attend a future event (`YES` or `NO`). Legacy `MAYBE` responses remain supported by the persistence layer. An RSVP is *not* an attendance record.- **Roster:** The usernames of the players currently assigned to a team.
-- **Attendance history:** Past event attendance records for the currently authenticated player.
+- **RSVP:** A player's intention to attend a future event (`YES` or `NO`). Legacy `MAYBE` responses remain supported by the persistence layer. An RSVP is *not* an attendance record.
+- **Roster:** The usernames of the players currently assigned to a team.- **Attendance history:** Past event attendance records for the currently authenticated player.
 - **Attendance rate:** Present / (Present + Absent); Excused does not contribute to the denominator. The team should ratify this policy if a different interpretation is expected.
 - **Performance notes:** Optional free-text `statsNotes` attached to an attendance record. Structured per-sport statistics are contingent on decision D1.
 
@@ -1453,19 +1453,27 @@ classDiagram
   class RecordAttendancePresenter
   class RecordAttendanceViewModel
   class RecordAttendanceDataAccessInterface
+  class AppDataStore
   class FileAppDataAccessObject
+  class SupabaseAppDataAccessObject
   class AttendanceRecord
   class RsvpRecord
+
   RecordAttendanceView --> RecordAttendanceController
   RecordAttendanceController --> RecordAttendanceInputBoundary
   RecordAttendanceInputBoundary <|.. RecordAttendanceInteractor
   RecordAttendanceInteractor --> RecordAttendanceOutputBoundary
   RecordAttendanceOutputBoundary <|.. RecordAttendancePresenter
   RecordAttendancePresenter --> RecordAttendanceViewModel
+  RecordAttendanceView --> RecordAttendanceViewModel
   RecordAttendanceInteractor --> RecordAttendanceDataAccessInterface
-  RecordAttendanceDataAccessInterface <|.. FileAppDataAccessObject
+  RecordAttendanceDataAccessInterface <|-- AppDataStore
+  AppDataStore <|.. FileAppDataAccessObject
+  AppDataStore <|.. SupabaseAppDataAccessObject
   FileAppDataAccessObject --> AttendanceRecord
   FileAppDataAccessObject --> RsvpRecord
+  SupabaseAppDataAccessObject --> AttendanceRecord
+  SupabaseAppDataAccessObject --> RsvpRecord
 ```
 
 ### L2 sequence diagram — record attendance
@@ -1479,20 +1487,33 @@ sequenceDiagram
     participant DAO as RecordAttendanceDataAccessInterface
     participant Presenter as RecordAttendancePresenter
     participant VM as RecordAttendanceViewModel
-    Coach->>View: Choose event and statuses
-    View->>Controller: execute(eventId, statuses)
+
+    Coach->>View: Choose event, statuses and notes
+    View->>Controller: execute(eventId, statuses, notes)
     Controller->>UseCase: execute(inputData)
     UseCase->>DAO: get(actor), getEvent(), getTeam()
     DAO-->>UseCase: User, Event, Team
-    alt Not authorized or invalid roster
+
+    alt Unauthorized, cancelled event or invalid roster
         UseCase->>Presenter: prepareFailView(message)
-    else Valid entire roster
-        UseCase->>DAO: saveAttendanceRoster(eventId, records)
-        DAO-->>UseCase: persisted or exception
-        UseCase->>Presenter: prepareSuccessView(count)
+    else Valid submission
+        UseCase->>DAO: getAttendanceFor(eventId)
+        DAO-->>UseCase: Existing attendance records
+        alt No changes
+            UseCase->>Presenter: prepareSuccessView(0)
+        else One existing record changed
+            UseCase->>DAO: updateAttendanceRecord(record)
+            DAO-->>UseCase: Success or exception
+            UseCase->>Presenter: Result
+        else Initial or multiple changes
+            UseCase->>DAO: saveAttendanceRoster(eventId, records)
+            DAO-->>UseCase: Success or exception
+            UseCase->>Presenter: Result
+        end
     end
+
     Presenter->>VM: setResult(...)
-    VM-->>View: property change
+    VM-->>View: Property change
     View-->>Coach: Display result
 ```
 
@@ -1528,4 +1549,21 @@ Shared L2 contract tests cover both persistence implementations, including faile
 
 The full Gradle build passes. Manual integration testing against a personal Supabase project confirmed attendance recording, attendance correction, performance notes, RSVP updates, player statistics and persistence across application restarts.
 
-The shared Supabase project still requires the database owner to apply the updated schema and confirm compatibility before PR #11 is merged.
+The database owner has applied the updated schema to the shared Supabase project, verified the tables and policies, and manually confirmed attendance, RSVP and My Stats functionality. The integration build passed all 575 tests before the subsequent review fixes.
+
+### Review follow-up
+
+Attendance roster loading and both attendance-writing paths reject cancelled events. The decision between a single-record correction and a whole-roster save is made in the use-case layer rather than the Swing view.
+
+Event-list and attendance-history lookups use per-execution caches to avoid repeated hosted database requests. Event labels and RSVP response rows are formatted by presenters, and attendance-rate calculation belongs to the stats interactor.
+
+Players can view their own saved RSVP responses, while coaches can view responses for all current roster players, including those who have not responded. The RSVP event list excludes past and cancelled events.
+
+Regression tests cover cancelled-event rejection, attendance save routing, event-list authorization, repeated lookup prevention and RSVP response visibility.
+
+### Remaining policy decisions
+
+- Whether attendance recording should be restricted to events that have started or already occurred.
+- Whether and how coaches should be able to correct historical attendance for players who are no longer members of the team.
+
+The existing behaviour is retained until these policies are agreed by the team.

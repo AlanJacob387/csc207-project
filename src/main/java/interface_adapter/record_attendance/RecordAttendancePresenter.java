@@ -10,7 +10,17 @@ public final class RecordAttendancePresenter implements RecordAttendanceOutputBo
     }
     @Override
     public void prepareSuccessView(RecordAttendanceOutputData output) {
-        viewModel.setResult("Saved " + output.getSavedCount() + " attendance records.", true);
+        if (output.getSavedCount() == 0) {
+            viewModel.setResult("No changes to save.", true);
+        }
+        else if (output.getSavedCount() == 1) {
+            viewModel.setResult("Saved 1 attendance record.", true);
+        }
+        else {
+            viewModel.setResult(
+                    "Saved " + output.getSavedCount()
+                            + " attendance records.", true);
+        }
     }
     @Override
     public void prepareRosterView(RecordAttendanceRosterData data) {

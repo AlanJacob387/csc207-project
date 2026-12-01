@@ -11,4 +11,5 @@ public interface RecordAttendanceDataAccessInterface {
     Team getTeam(String teamId);
     List<AttendanceRecord> getAttendanceFor(String eventId);
     void saveAttendanceRoster(String eventId, List<AttendanceRecord> records);
+    void updateAttendanceRecord(AttendanceRecord record);
 }

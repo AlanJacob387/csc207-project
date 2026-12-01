@@ -1,6 +1,5 @@
 package use_case.view_stats;
 import java.io.UncheckedIOException;
-import java.util.List;
 import entity.*;
 import use_case.current_user.CurrentUserInterface;
 public final class ViewStatsInteractor implements ViewStatsInputBoundary {
@@ -26,7 +25,11 @@ public final class ViewStatsInteractor implements ViewStatsInputBoundary {
      default -> throw new IllegalStateException("Unexpected attendance status");
     }
    }
-   presenter.prepareSuccessView(new ViewStatsOutputData(present, absent, excused));
+   final int total = present + absent;
+
+   final double attendanceRate = total == 0 ? 0.0 : (double) present / total;
+
+   presenter.prepareSuccessView(new ViewStatsOutputData(present, absent, excused, attendanceRate));
   }
   catch (IllegalStateException | UncheckedIOException ex) {
    presenter.prepareFailView("Could not load stats: " + ex.getMessage());

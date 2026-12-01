@@ -6,4 +6,5 @@ public final class ListAvailableEventsController {
   this.interactor = interactor;
  }
  public void execute() { interactor.execute(); }
+ public void executeForRsvp() { interactor.execute(true); }
 }

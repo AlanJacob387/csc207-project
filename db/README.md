@@ -77,7 +77,7 @@ select tablename, rowsecurity from pg_tables where schemaname = 'public';
 select tablename, policyname from pg_policies where schemaname = 'public';
 ```
 
-Every table must show `rowsecurity = true` and three policies.
+Every application table must show `rowsecurity = true`. Each table has select, insert and update policies; `parent_links` additionally has a delete policy.
 
 ## 4. Connect the app (no terminal needed)
 
@@ -146,9 +146,9 @@ The L2 store contract tests verify consistent behaviour across both persistence 
 
 ## Security notes
 
-- Row Level Security is on for every table, and the policies grant only select,
-  insert and update. There is no delete policy: accounts are deactivated, not
-  deleted.
+- Row Level Security is on for every application table. Policies grant select,
+  insert and update. The `parent_links` table also permits deletion so family
+  links can be removed. Accounts are deactivated rather than deleted.
 - Anyone who extracts the publishable key has the same access the app has. That
   is acceptable only because accounts store a PBKDF2 hash rather than a
   password, and because the data is a course project's demo data.

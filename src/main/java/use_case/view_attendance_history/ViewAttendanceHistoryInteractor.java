@@ -3,6 +3,8 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import entity.*;
 import use_case.current_user.CurrentUserInterface;
 public final class ViewAttendanceHistoryInteractor implements ViewAttendanceHistoryInputBoundary {
@@ -20,8 +22,13 @@ public final class ViewAttendanceHistoryInteractor implements ViewAttendanceHist
     presenter.prepareFailView("Sign in as a player to see attendance history."); return;
    }
    List<AttendanceHistoryRow> rows = new ArrayList<>();
+   final Map<String, Event> events = new HashMap<>();
    for (AttendanceRecord record : dao.getAttendanceForPlayer(user.getUsername())) {
-    Event event = dao.getEvent(record.getEventId());
+    final String eventId = record.getEventId();
+    if (!events.containsKey(eventId)) {
+        events.put(eventId, dao.getEvent(eventId));
+    }
+    final Event event = events.get(eventId);
     if (event != null) {
      rows.add(new AttendanceHistoryRow(event.getEventId(), event.getDateTime(),
          event.getType().name(), record.getStatus(), record.getStatsNotes()));

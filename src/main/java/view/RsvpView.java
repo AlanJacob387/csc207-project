@@ -20,13 +20,14 @@ import interface_adapter.list_available_events.ListAvailableEventsController;
 import interface_adapter.list_available_events.ListAvailableEventsViewModel;
 import interface_adapter.rsvp.RsvpController;
 import interface_adapter.rsvp.RsvpViewModel;
-import use_case.list_available_events.AvailableEvent;
+import interface_adapter.list_available_events.EventOption;
 
 /** Players answer YES or NO; coaches can only read their team's responses. */
 public final class RsvpView extends JPanel {
-    private final JComboBox<AvailableEvent> events = new JComboBox<>();
+    private final JComboBox<EventOption> events = new JComboBox<>();
     private final JTextArea responses = new JTextArea(8, 36);
     private final JLabel feedback = new JLabel(" ");
+    private boolean repopulatingEvents;
 
     public RsvpView(RsvpController controller, RsvpViewModel vm, Session session,
             ListAvailableEventsController listController, ListAvailableEventsViewModel eventVm) {
@@ -41,6 +42,7 @@ public final class RsvpView extends JPanel {
         // MAYBE remains in the legacy enum for loading old saved data, but cannot be submitted.
         final JComboBox<RsvpRecord.Response> response = new JComboBox<>(
                 new RsvpRecord.Response[] {RsvpRecord.Response.YES, RsvpRecord.Response.NO});
+        response.setSelectedIndex(-1);
         final JPanel playerControls = new JPanel();
         playerControls.setLayout(new javax.swing.BoxLayout(playerControls,
                 javax.swing.BoxLayout.Y_AXIS));
@@ -71,52 +73,109 @@ public final class RsvpView extends JPanel {
         add(L2FormStyles.leftAligned(form), BorderLayout.CENTER);
 
         final Runnable applyRole = () -> {
-            final boolean coach = session.getCurrentRole() == Role.COACH;
-            playerControls.setVisible(session.getCurrentRole() == Role.PLAYER);
-            responseHeading.setVisible(coach);
-            responseScroll.setVisible(coach);
+            final boolean coach =
+                    session.getCurrentRole() == Role.COACH;
+            final boolean player =
+                    session.getCurrentRole() == Role.PLAYER;
+
+            playerControls.setVisible(player);
+            responseHeading.setVisible(coach || player);
+            responseScroll.setVisible(coach || player);
+
+            responseHeading.setText(coach
+                    ? "Player responses"
+                    : "Your saved response");
         };
         applyRole.run();
 
         submit.addActionListener(e -> {
-            final AvailableEvent selected = (AvailableEvent) events.getSelectedItem();
+            final EventOption selected = (EventOption) events.getSelectedItem();
             if (selected == null) { feedback.setText("Choose an event first."); return; }
-            controller.execute(selected.getEventId(),
-                    (RsvpRecord.Response) response.getSelectedItem());
+            final RsvpRecord.Response answer =
+                    (RsvpRecord.Response) response.getSelectedItem();
+
+            if (answer == null) {
+                feedback.setText("Choose YES or NO first.");
+                return;
+            }
+
+            controller.execute(selected.getEventId(), answer);
         });
-        // A coach never submits an RSVP. Selecting an event loads its players' answers.
+        // Selecting an event loads the responses permitted for this user.
         events.addActionListener(e -> {
+            if (repopulatingEvents) {
+                return;
+            }
+
             responses.setText("");
-            final AvailableEvent selected = (AvailableEvent) events.getSelectedItem();
-            if (selected != null && session.getCurrentRole() == Role.COACH) {
+            feedback.setText(" ");
+            response.setSelectedIndex(-1);
+
+            final EventOption selected =
+                    (EventOption) events.getSelectedItem();
+
+            if (selected != null
+                    && (session.getCurrentRole() == Role.COACH
+                            || session.getCurrentRole() == Role.PLAYER)) {
                 controller.execute(selected.getEventId(), null);
             }
         });
         eventVm.addPropertyChangeListener(e -> {
-            final AvailableEvent previous = (AvailableEvent) events.getSelectedItem();
+            final EventOption previous =
+                    (EventOption) events.getSelectedItem();
+
+            repopulatingEvents = true;
             events.removeAllItems();
-            for (AvailableEvent item : eventVm.getEvents()) {
+
+            for (EventOption item : eventVm.getEvents()) {
                 events.addItem(item);
-                if (previous != null && item.getEventId().equals(previous.getEventId())) {
-                    events.setSelectedItem(item);
+            }
+
+            if (previous != null) {
+                for (int index = 0; index < events.getItemCount(); index++) {
+                    if (events.getItemAt(index).getEventId()
+                            .equals(previous.getEventId())) {
+                        events.setSelectedIndex(index);
+                        break;
+                    }
                 }
             }
-            if (!eventVm.getError().isEmpty()) { feedback.setText(eventVm.getError()); }
+
+            repopulatingEvents = false;
+            responses.setText("");
+            feedback.setText(" ");
+            response.setSelectedIndex(-1);
+
+            final EventOption selected =
+                    (EventOption) events.getSelectedItem();
+
+            if (!eventVm.getError().isEmpty()) {
+                feedback.setText(eventVm.getError());
+            }
+            else if (selected != null
+                    && (session.getCurrentRole() == Role.COACH
+                            || session.getCurrentRole() == Role.PLAYER)) {
+                controller.execute(selected.getEventId(), null);
+            }
         });
         vm.addPropertyChangeListener(e -> {
             feedback.setText(vm.getMessage());
             responses.setText(String.join("\n", vm.getResponses()));
         });
         session.addPropertyChangeListener(e -> {
+            repopulatingEvents = true;
             events.removeAllItems();
+            repopulatingEvents = false;
+
+            response.setSelectedIndex(-1);
             responses.setText("");
             feedback.setText(" ");
             applyRole.run();
-            if (isShowing()) { listController.execute(); }
+            if (isShowing()) { listController.executeForRsvp(); }
         });
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
-                listController.execute();
+                listController.executeForRsvp();
             }
         });
     }

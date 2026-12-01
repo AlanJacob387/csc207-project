@@ -24,6 +24,10 @@ public final class EditAttendanceInteractor implements EditAttendanceInputBounda
        || !user.getUsername().equals(team.getCoachUsername())) {
     presenter.prepareFailView("Only this team's coach may edit attendance."); return;
    }
+   if (event.isCancelled()) {
+    presenter.prepareFailView("Cannot edit attendance for a cancelled event.");
+    return;
+   }
    if (!team.getPlayerUsernames().contains(data.getPlayerUsername())) {
     presenter.prepareFailView("Player is not on this team."); return;
    }

@@ -1,11 +1,10 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.event.HierarchyEvent;
 
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -16,167 +15,160 @@ import javax.swing.JTextArea;
 import entity.Role;
 import entity.RsvpRecord;
 import interface_adapter.Session;
+import interface_adapter.list_available_events.EventOption;
 import interface_adapter.list_available_events.ListAvailableEventsController;
 import interface_adapter.list_available_events.ListAvailableEventsViewModel;
 import interface_adapter.rsvp.RsvpController;
 import interface_adapter.rsvp.RsvpViewModel;
-import interface_adapter.list_available_events.EventOption;
 
 /** Players answer YES or NO; coaches can only read their team's responses. */
 public final class RsvpView extends JPanel {
     private final JComboBox<EventOption> events = new JComboBox<>();
     private final JTextArea responses = new JTextArea(8, 36);
-    private final JLabel feedback = new JLabel(" ");
+    private final JLabel feedback = UiStyle.label(" ", Font.PLAIN, 13, UiStyle.MUTED);
     private boolean repopulatingEvents;
 
     public RsvpView(RsvpController controller, RsvpViewModel vm, Session session,
             ListAvailableEventsController listController, ListAvailableEventsViewModel eventVm) {
         setLayout(new BorderLayout());
-        setBackground(Color.WHITE);
+        setBackground(UiStyle.PAGE);
 
         final JPanel form = L2FormStyles.page("Event RSVP",
                 "Players confirm attendance; coaches see their team's responses.");
-        events.setPreferredSize(new Dimension(640, 34));
         L2FormStyles.field(form, "Team event", events);
 
-        // MAYBE remains in the legacy enum for loading old saved data, but cannot be submitted.
+        // MAYBE is legacy-only and cannot be submitted.
         final JComboBox<RsvpRecord.Response> response = new JComboBox<>(
                 new RsvpRecord.Response[] {RsvpRecord.Response.YES, RsvpRecord.Response.NO});
         response.setSelectedIndex(-1);
-        final JPanel playerControls = new JPanel();
-        playerControls.setLayout(new javax.swing.BoxLayout(playerControls,
-                javax.swing.BoxLayout.Y_AXIS));
-        playerControls.setBackground(Color.WHITE);
+        final JPanel playerControls = UiStyle.stack();
         playerControls.setAlignmentX(LEFT_ALIGNMENT);
         L2FormStyles.field(playerControls, "Will you attend?", response);
-        final JButton submit = new JButton("Save my RSVP");
+        final JButton submit = UiStyle.primaryButton("Save my RSVP");
         submit.setAlignmentX(LEFT_ALIGNMENT);
         playerControls.add(submit);
-        playerControls.add(Box.createVerticalStrut(12));
+        playerControls.add(UiStyle.gap(16));
         form.add(playerControls);
 
-        final JLabel responseHeading = new JLabel("Player responses");
-        responseHeading.setAlignmentX(LEFT_ALIGNMENT);
+        final JLabel responseHeading = UiStyle.label("Player responses",
+                Font.BOLD, 14, UiStyle.INK);
         form.add(responseHeading);
-        form.add(Box.createVerticalStrut(6));
+        form.add(UiStyle.gap(6));
         responses.setEditable(false);
+        L2FormStyles.textArea(responses);
+        responses.setFont(UiStyle.font(Font.PLAIN, 14));
+        responses.setBorder(UiStyle.pad(12, 14, 12, 14));
         responses.setLineWrap(true);
         responses.setWrapStyleWord(true);
         final JScrollPane responseScroll = new JScrollPane(responses);
-        responseScroll.setPreferredSize(new Dimension(650, 180));
+        L2FormStyles.scrollPane(responseScroll);
+        responseScroll.setPreferredSize(new Dimension(UiStyle.px(650), UiStyle.px(180)));
         responseScroll.setAlignmentX(LEFT_ALIGNMENT);
-        responseScroll.setMaximumSize(new Dimension(L2FormStyles.FORM_WIDTH, 180));
+        responseScroll.setMaximumSize(new Dimension(L2FormStyles.FORM_WIDTH, UiStyle.px(180)));
         form.add(responseScroll);
-        form.add(Box.createVerticalStrut(14));
-        feedback.setAlignmentX(LEFT_ALIGNMENT);
+        form.add(UiStyle.gap(14));
         form.add(feedback);
         add(L2FormStyles.leftAligned(form), BorderLayout.CENTER);
 
         final Runnable applyRole = () -> {
-            final boolean coach =
-                    session.getCurrentRole() == Role.COACH;
-            final boolean player =
-                    session.getCurrentRole() == Role.PLAYER;
-
+            final boolean coach = session.getCurrentRole() == Role.COACH;
+            final boolean player = session.getCurrentRole() == Role.PLAYER;
             playerControls.setVisible(player);
             responseHeading.setVisible(coach || player);
             responseScroll.setVisible(coach || player);
-
-            responseHeading.setText(coach
-                    ? "Player responses"
-                    : "Your saved response");
+            responseHeading.setText(coach ? "Player responses" : "Your saved response");
         };
         applyRole.run();
 
         submit.addActionListener(e -> {
             final EventOption selected = (EventOption) events.getSelectedItem();
-            if (selected == null) { feedback.setText("Choose an event first."); return; }
-            final RsvpRecord.Response answer =
-                    (RsvpRecord.Response) response.getSelectedItem();
-
-            if (answer == null) {
-                feedback.setText("Choose YES or NO first.");
+            if (selected == null) {
+                showError("Choose an event first.");
                 return;
             }
-
+            final RsvpRecord.Response answer = (RsvpRecord.Response) response.getSelectedItem();
+            if (answer == null) {
+                showError("Choose YES or NO first.");
+                return;
+            }
             controller.execute(selected.getEventId(), answer);
         });
-        // Selecting an event loads the responses permitted for this user.
-        events.addActionListener(e -> {
-            if (repopulatingEvents) {
-                return;
-            }
 
+        // Load permitted responses only after the event selection is stable.
+        final Runnable loadSelected = () -> {
             responses.setText("");
             feedback.setText(" ");
             response.setSelectedIndex(-1);
-
-            final EventOption selected =
-                    (EventOption) events.getSelectedItem();
-
-            if (selected != null
-                    && (session.getCurrentRole() == Role.COACH
-                            || session.getCurrentRole() == Role.PLAYER)) {
+            final EventOption selected = (EventOption) events.getSelectedItem();
+            if (selected != null && (session.getCurrentRole() == Role.COACH
+                    || session.getCurrentRole() == Role.PLAYER)) {
                 controller.execute(selected.getEventId(), null);
+            }
+        };
+        events.addActionListener(e -> {
+            if (!repopulatingEvents) {
+                loadSelected.run();
             }
         });
         eventVm.addPropertyChangeListener(e -> {
-            final EventOption previous =
-                    (EventOption) events.getSelectedItem();
-
+            final EventOption previous = (EventOption) events.getSelectedItem();
             repopulatingEvents = true;
             events.removeAllItems();
-
             for (EventOption item : eventVm.getEvents()) {
                 events.addItem(item);
             }
-
             if (previous != null) {
                 for (int index = 0; index < events.getItemCount(); index++) {
-                    if (events.getItemAt(index).getEventId()
-                            .equals(previous.getEventId())) {
+                    if (events.getItemAt(index).getEventId().equals(previous.getEventId())) {
                         events.setSelectedIndex(index);
                         break;
                     }
                 }
             }
-
             repopulatingEvents = false;
-            responses.setText("");
-            feedback.setText(" ");
-            response.setSelectedIndex(-1);
-
-            final EventOption selected =
-                    (EventOption) events.getSelectedItem();
-
             if (!eventVm.getError().isEmpty()) {
-                feedback.setText(eventVm.getError());
+                responses.setText("");
+                response.setSelectedIndex(-1);
+                showError(eventVm.getError());
             }
-            else if (selected != null
-                    && (session.getCurrentRole() == Role.COACH
-                            || session.getCurrentRole() == Role.PLAYER)) {
-                controller.execute(selected.getEventId(), null);
+            else {
+                loadSelected.run();
             }
         });
         vm.addPropertyChangeListener(e -> {
-            feedback.setText(vm.getMessage());
-            responses.setText(String.join("\n", vm.getResponses()));
+            final String message = vm.getMessage();
+            if ("Team RSVP responses".equals(message) || "Your RSVP response".equals(message)) {
+                feedback.setText(" ");
+            }
+            else {
+                feedback.setText(message);
+                feedback.setForeground("RSVP saved.".equals(message)
+                        ? UiStyle.SUCCESS : UiStyle.DANGER);
+            }
+            responses.setText(String.join("\n\n", vm.getResponses()));
+            responses.setCaretPosition(0);
         });
         session.addPropertyChangeListener(e -> {
             repopulatingEvents = true;
             events.removeAllItems();
             repopulatingEvents = false;
-
             response.setSelectedIndex(-1);
             responses.setText("");
             feedback.setText(" ");
             applyRole.run();
-            if (isShowing()) { listController.executeForRsvp(); }
+            if (isShowing()) {
+                listController.executeForRsvp();
+            }
         });
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
                 listController.executeForRsvp();
             }
         });
+    }
+
+    private void showError(String message) {
+        feedback.setForeground(UiStyle.DANGER);
+        feedback.setText(message);
     }
 }

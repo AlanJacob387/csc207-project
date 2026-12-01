@@ -1,14 +1,13 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
+import java.awt.Font;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -20,29 +19,25 @@ import interface_adapter.create_event.CreateEventViewModel;
 
 /** Coach's create-event form; business validation stays in the use case. */
 public class CreateEventView extends JPanel implements PropertyChangeListener {
-    private static final DateTimeFormatter FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final CreateEventController controller;
     private final CreateEventViewModel viewModel;
     private final JTextField teamIdField = new JTextField(25);
-    private final JComboBox<String> typeBox =
-            new JComboBox<>(new String[] {"PRACTICE", "GAME"});
+    private final JComboBox<String> typeBox = new JComboBox<>(new String[] {"PRACTICE", "GAME"});
     private final JTextField dateTimeField = new JTextField(25);
     private final JTextField locationField = new JTextField(25);
     private final JTextField opponentField = new JTextField(25);
-    private final JLabel statusLabel = new JLabel(" ");
+    private final JLabel statusLabel = UiStyle.label(" ", Font.PLAIN, 13, UiStyle.MUTED);
 
     public CreateEventView(CreateEventController controller, CreateEventViewModel viewModel) {
         this.controller = controller;
         this.viewModel = viewModel;
         viewModel.addPropertyChangeListener(this);
         setLayout(new BorderLayout());
-        setBackground(java.awt.Color.WHITE);
+        setBackground(UiStyle.PAGE);
 
-        final JPanel form = L2FormStyles.page("New Event",
-                "Schedule a practice or game for your team.");
-        teamIdField.setPreferredSize(new Dimension(640, 34));
+        final JPanel form = L2FormStyles.page("New Event", "Schedule a practice or game for your team.");
         L2FormStyles.field(form, "Team ID", teamIdField);
         L2FormStyles.field(form, "Event type", typeBox);
         dateTimeField.setText(LocalDateTime.now().plusDays(7).format(FORMAT));
@@ -53,15 +48,16 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
         typeBox.addActionListener(e -> {
             final boolean game = "GAME".equals(typeBox.getSelectedItem());
             opponentField.setEnabled(game);
-            if (!game) { opponentField.setText(""); }
+            if (!game) {
+                opponentField.setText("");
+            }
         });
 
-        final JButton createButton = new JButton("Create Event");
+        final JButton createButton = UiStyle.primaryButton("Create Event");
         createButton.setAlignmentX(LEFT_ALIGNMENT);
         createButton.addActionListener(e -> onCreate());
         form.add(createButton);
-        form.add(Box.createVerticalStrut(12));
-        statusLabel.setAlignmentX(LEFT_ALIGNMENT);
+        form.add(UiStyle.gap(12));
         form.add(statusLabel);
         add(L2FormStyles.leftAligned(form), BorderLayout.CENTER);
     }
@@ -72,17 +68,18 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
             dateTime = LocalDateTime.parse(dateTimeField.getText().trim(), FORMAT);
         }
         catch (DateTimeParseException ex) {
+            statusLabel.setForeground(UiStyle.DANGER);
             statusLabel.setText("Invalid date/time format. Use yyyy-MM-dd HH:mm.");
             return;
         }
-        controller.execute(teamIdField.getText().trim(),
-                (String) typeBox.getSelectedItem(), dateTime,
-                locationField.getText().trim(), opponentField.getText().trim());
+        controller.execute(teamIdField.getText().trim(), (String) typeBox.getSelectedItem(),
+                dateTime, locationField.getText().trim(), opponentField.getText().trim());
     }
 
     @Override
     public void propertyChange(PropertyChangeEvent event) {
-        statusLabel.setText(!viewModel.getErrorMessage().isEmpty()
-                ? viewModel.getErrorMessage() : viewModel.getSuccessMessage());
+        final boolean failed = !viewModel.getErrorMessage().isEmpty();
+        statusLabel.setForeground(failed ? UiStyle.DANGER : UiStyle.SUCCESS);
+        statusLabel.setText(failed ? viewModel.getErrorMessage() : viewModel.getSuccessMessage());
     }
 }

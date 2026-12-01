@@ -8,10 +8,10 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.HierarchyEvent;
+import java.awt.Font;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -31,20 +31,20 @@ import interface_adapter.record_attendance.RecordAttendanceViewModel;
 import interface_adapter.list_available_events.EventOption;
 
 /** A single coach-facing roster for both initial attendance and later corrections. */
-    public final class RecordAttendanceView extends JPanel {
-    private static final Color ERROR_COLOR = new Color(160, 45, 45);
+public final class RecordAttendanceView extends JPanel {
+    private static final Color ERROR_COLOR = UiStyle.DANGER;
     private static final int NOTE_WIDTH = 29;
 
     private final RecordAttendanceController recordController;
     private final ListAvailableEventsController listController;
     private final JComboBox<EventOption> eventSelector = new JComboBox<>();
     private final JPanel rosterPanel = new JPanel(new GridBagLayout());
+    private final JScrollPane rosterScroll = new JScrollPane(rosterPanel);
     private final Map<String, JComboBox<AttendanceRecord.Status>> selections = new LinkedHashMap<>();
     private final Map<String, JTextArea> notesFields = new LinkedHashMap<>();
-    private final JLabel feedback = new JLabel(" ");
-    private final JLabel countLabel = new JLabel("Select an event to load its roster.");
+    private final JLabel feedback = UiStyle.label(" ", Font.PLAIN, 13, UiStyle.MUTED);
+    private final JLabel countLabel = UiStyle.label("Select an event to load its roster.", Font.BOLD, 13, UiStyle.MUTED);    
     private boolean repopulatingEvents;
-
     public RecordAttendanceView(RecordAttendanceController recordController,
             RecordAttendanceViewModel recordModel, EditAttendanceController editController,
             EditAttendanceViewModel editModel, Session session,
@@ -52,30 +52,33 @@ import interface_adapter.list_available_events.EventOption;
         this.recordController = recordController;
         this.listController = listController;
         setLayout(new BorderLayout());
-        setBackground(Color.WHITE);
+        setBackground(UiStyle.PAGE);
 
         final JPanel form = L2FormStyles.page("Attendance",
                 "Record or update player attendance and optional performance notes.");
-        eventSelector.setPreferredSize(new Dimension(650, 34));
+        UiStyle.dropDown(eventSelector, 650, 40);
         L2FormStyles.field(form, "Team event", eventSelector);
         countLabel.setAlignmentX(LEFT_ALIGNMENT);
         form.add(countLabel);
         form.add(Box.createVerticalStrut(10));
 
         rosterPanel.setBackground(Color.WHITE);
-        final JScrollPane rosterScroll = new JScrollPane(rosterPanel);
-        rosterScroll.setBorder(BorderFactory.createLineBorder(new Color(225, 230, 235)));
-        rosterScroll.getVerticalScrollBar().setUnitIncrement(18);
-        rosterScroll.setPreferredSize(new Dimension(680, 340));
-        rosterScroll.setMaximumSize(new Dimension(L2FormStyles.FORM_WIDTH, 420));
+        L2FormStyles.scrollPane(rosterScroll);
+
+        rosterScroll.setPreferredSize(new Dimension(
+                UiStyle.px(680), UiStyle.px(340)));
+
+        rosterScroll.setMaximumSize(new Dimension(
+                L2FormStyles.FORM_WIDTH, UiStyle.px(420)));
         rosterScroll.setAlignmentX(LEFT_ALIGNMENT);
         form.add(rosterScroll);
         form.add(Box.createVerticalStrut(12));
 
         final JPanel footer = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        footer.setBackground(Color.WHITE);
+        footer.setOpaque(false);
         footer.setAlignmentX(LEFT_ALIGNMENT);
-        final JButton saveButton = new JButton("Save attendance");
+        final JButton saveButton =
+                UiStyle.primaryButton("Save attendance");
         saveButton.addActionListener(e -> saveChanges());
         footer.add(saveButton);
         footer.add(feedback);
@@ -113,13 +116,13 @@ import interface_adapter.list_available_events.EventOption;
             }
             else {
                 feedback.setText(recordModel.getMessage());
-                feedback.setForeground(recordModel.isSuccess() ? new Color(22, 101, 52) : ERROR_COLOR);
+                feedback.setForeground(recordModel.isSuccess() ? UiStyle.SUCCESS : ERROR_COLOR);
                 if (recordModel.isSuccess()) { reloadSelectedRoster(); }
             }
         });
         editModel.addPropertyChangeListener(e -> {
             feedback.setText(editModel.getMessage());
-            feedback.setForeground(editModel.isSuccess() ? new Color(22, 101, 52) : ERROR_COLOR);
+            feedback.setForeground(editModel.isSuccess() ? UiStyle.SUCCESS : ERROR_COLOR);
             if (editModel.isSuccess()) { reloadSelectedRoster(); }
         });
         session.addPropertyChangeListener(e -> {
@@ -150,6 +153,14 @@ import interface_adapter.list_available_events.EventOption;
         countLabel.setText(roster.size() + (roster.size() == 1 ? " player" : " players"));
 
         int rowIndex = 0;
+
+        if (!roster.isEmpty()) {
+            addColumnHeading("Player", 0);
+            addColumnHeading("Attendance", 1);
+            addColumnHeading("Performance notes", 2);
+
+            rowIndex = 1;
+        }
         for (Map.Entry<String, AttendanceRecord.Status> entry : roster.entrySet()) {
             final String player = entry.getKey();
             final String savedNote = notes.getOrDefault(player, "");
@@ -159,10 +170,12 @@ import interface_adapter.list_available_events.EventOption;
             nameConstraints.gridy = rowIndex;
             nameConstraints.anchor = GridBagConstraints.NORTHWEST;
             nameConstraints.insets = new Insets(12, 12, 12, 12);
-            rosterPanel.add(new JLabel(player), nameConstraints);
-
+            rosterPanel.add(
+                    UiStyle.label(player, Font.BOLD, 14, UiStyle.INK),
+                    nameConstraints);
             final JComboBox<AttendanceRecord.Status> status =
                     new JComboBox<>(AttendanceRecord.Status.values());
+            UiStyle.dropDown(status, 125, 40);
             if (entry.getValue() == null) { status.setSelectedIndex(-1); }
             else { status.setSelectedItem(entry.getValue()); }
             final GridBagConstraints statusConstraints = new GridBagConstraints();
@@ -174,11 +187,15 @@ import interface_adapter.list_available_events.EventOption;
             selections.put(player, status);
 
             final JTextArea notesField = new JTextArea(2, NOTE_WIDTH);
+            L2FormStyles.textArea(notesField);
             notesField.setLineWrap(true);
             notesField.setWrapStyleWord(true);
             notesField.setText(savedNote);
             final JScrollPane notesScroll = new JScrollPane(notesField);
-            notesScroll.setPreferredSize(new Dimension(300, 52));
+            L2FormStyles.scrollPane(notesScroll);
+
+            notesScroll.setPreferredSize(new Dimension(
+                    UiStyle.px(280), UiStyle.px(64)));
             final GridBagConstraints notesConstraints = new GridBagConstraints();
             notesConstraints.gridx = 2;
             notesConstraints.gridy = rowIndex;
@@ -197,8 +214,45 @@ import interface_adapter.list_available_events.EventOption;
             empty.insets = new Insets(16, 12, 16, 12);
             rosterPanel.add(new JLabel("No players on this roster."), empty);
         }
+
+        final GridBagConstraints filler = new GridBagConstraints();
+
+        filler.gridx = 0;
+        filler.gridy = rowIndex + 1;
+        filler.gridwidth = 3;
+        filler.weighty = 1.0;
+        filler.fill = GridBagConstraints.VERTICAL;
+
+        rosterPanel.add(Box.createGlue(), filler);
+
+        final int rosterHeight = Math.min(
+                340, Math.max(120, 48 + roster.size() * 84));
+
+        rosterScroll.setPreferredSize(new Dimension(
+                UiStyle.px(680), UiStyle.px(rosterHeight)));
+
+        rosterScroll.revalidate();
+
         rosterPanel.revalidate();
         rosterPanel.repaint();
+    }
+
+    private void addColumnHeading(String text, int column) {
+        final GridBagConstraints constraints =
+                new GridBagConstraints();
+
+        constraints.gridx = column;
+        constraints.gridy = 0;
+        constraints.anchor = GridBagConstraints.WEST;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+
+        constraints.insets = new Insets(
+                UiStyle.px(10), UiStyle.px(12),
+                UiStyle.px(8), UiStyle.px(8));
+
+        rosterPanel.add(
+                UiStyle.label(text, Font.BOLD, 12, UiStyle.MUTED),
+                constraints);   
     }
 
     private void saveChanges() {

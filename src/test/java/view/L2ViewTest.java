@@ -1,6 +1,10 @@
 package view;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -24,19 +28,24 @@ import entity.AttendanceRecord;
 import entity.Role;
 import entity.RsvpRecord;
 import entity.User;
-
 import interface_adapter.Session;
-import interface_adapter.edit_attendance.*;
-import interface_adapter.list_available_events.*;
-import interface_adapter.record_attendance.*;
-import interface_adapter.rsvp.*;
-import interface_adapter.view_attendance_history.*;
-import interface_adapter.view_stats.*;
-
-import use_case.record_attendance.*;
-import use_case.rsvp.*;
-import use_case.view_attendance_history.*;
-import use_case.view_stats.*;
+import interface_adapter.edit_attendance.EditAttendanceController;
+import interface_adapter.edit_attendance.EditAttendanceViewModel;
+import interface_adapter.list_available_events.EventOption;
+import interface_adapter.list_available_events.ListAvailableEventsController;
+import interface_adapter.list_available_events.ListAvailableEventsViewModel;
+import interface_adapter.record_attendance.RecordAttendanceController;
+import interface_adapter.record_attendance.RecordAttendanceViewModel;
+import interface_adapter.rsvp.RsvpController;
+import interface_adapter.rsvp.RsvpViewModel;
+import interface_adapter.view_attendance_history.ViewAttendanceHistoryController;
+import interface_adapter.view_attendance_history.ViewAttendanceHistoryViewModel;
+import interface_adapter.view_stats.ViewStatsController;
+import interface_adapter.view_stats.ViewStatsViewModel;
+import use_case.record_attendance.RecordAttendanceInputBoundary;
+import use_case.record_attendance.RecordAttendanceInputData;
+import use_case.rsvp.RsvpInputData;
+import use_case.view_attendance_history.AttendanceHistoryRow;
 
 /** Headless Swing interaction tests for the L2 pages. */
 class L2ViewTest {

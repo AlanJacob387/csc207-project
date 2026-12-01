@@ -16,15 +16,13 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import entity.Announcement;
 import entity.AbsenceNotice;
+import entity.Announcement;
 import entity.AttendanceRecord;
 import entity.Event;
 import entity.EventNotification;

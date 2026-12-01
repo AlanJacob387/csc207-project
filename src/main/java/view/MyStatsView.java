@@ -1,19 +1,25 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.event.HierarchyEvent;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
+import entity.AttendanceRecord;
+import entity.Role;
 import interface_adapter.Session;
 import interface_adapter.view_attendance_history.ViewAttendanceHistoryController;
 import interface_adapter.view_attendance_history.ViewAttendanceHistoryViewModel;
@@ -29,39 +35,64 @@ public final class MyStatsView extends JPanel {
             ViewStatsController statsController, ViewStatsViewModel statsModel,
             Session session) {
         setLayout(new BorderLayout());
-        setBackground(Color.WHITE);
+        setBackground(UiStyle.PAGE);
 
         final JPanel form = L2FormStyles.page("My Stats",
                 "Review your attendance rate and past events.");
-        final JLabel summary = new JLabel("No attendance records loaded yet.");
+        final JLabel presentValue = UiStyle.label("—", Font.BOLD, 26, UiStyle.SUCCESS);
+        final JLabel absentValue = UiStyle.label("—", Font.BOLD, 26, UiStyle.DANGER);
+        final JLabel excusedValue = UiStyle.label("—", Font.BOLD, 26, UiStyle.AMBER);
+        final JLabel rateValue = UiStyle.label("—", Font.BOLD, 26, UiStyle.ACCENT);
+        final JPanel summary = UiStyle.clear(new GridLayout(1, 4, UiStyle.px(10), 0));
+        summary.add(statCard("Present", presentValue));
+        summary.add(statCard("Absent", absentValue));
+        summary.add(statCard("Excused", excusedValue));
+        summary.add(statCard("Attendance rate", rateValue));
         L2FormStyles.field(form, "Attendance summary", summary);
 
         final DefaultTableModel model = new DefaultTableModel(
-                new String[] {"Event", "Date", "Type", "Attendance", "Performance notes"}, 0) {
+                new String[] {"Event ID", "Date", "Type", "Attendance", "Performance notes"}, 0) {
             @Override
-            public boolean isCellEditable(int row, int column) { return false; }
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+
+            @Override
+            public Class<?> getColumnClass(int column) {
+                return switch (column) {
+                    case 1 -> LocalDateTime.class;
+                    case 3 -> AttendanceRecord.Status.class;
+                    default -> String.class;
+                };
+            }
         };
         final JTable table = new JTable(model);
-        table.setRowHeight(28);
+        L2FormStyles.table(table);
         table.setFillsViewportHeight(true);
         table.setAutoCreateRowSorter(true);
+        configureColumns(table);
+
         final JScrollPane history = new JScrollPane(table);
-        history.setPreferredSize(new Dimension(700, 280));
-        history.setBorder(BorderFactory.createLineBorder(new Color(220, 225, 232)));
+        history.setPreferredSize(new Dimension(UiStyle.px(660), UiStyle.px(280)));
+        L2FormStyles.scrollPane(history);
         L2FormStyles.field(form, "Attendance history", history);
 
-        final JButton refresh = new JButton("Refresh history and stats");
+        final JButton refresh = UiStyle.secondaryButton("Refresh history and stats");
         refresh.setAlignmentX(LEFT_ALIGNMENT);
         form.add(refresh);
-        form.add(Box.createVerticalStrut(12));
-        final JLabel error = new JLabel(" ");
-        error.setForeground(new Color(160, 45, 45));
-        error.setAlignmentX(LEFT_ALIGNMENT);
+        form.add(UiStyle.gap(12));
+        final JLabel error = UiStyle.label(" ", Font.PLAIN, 13, UiStyle.DANGER);
         form.add(error);
         add(L2FormStyles.leftAligned(form), BorderLayout.CENTER);
 
+        final Runnable resetSummary = () -> {
+            presentValue.setText("—");
+            absentValue.setText("—");
+            excusedValue.setText("—");
+            rateValue.setText("—");
+        };
         final Runnable load = () -> {
-            if (session.getCurrentRole() == entity.Role.PLAYER) {
+            if (session.getCurrentRole() == Role.PLAYER) {
                 historyController.execute();
                 statsController.execute();
             }
@@ -78,24 +109,92 @@ public final class MyStatsView extends JPanel {
         statsModel.addPropertyChangeListener(e -> {
             if (!statsModel.getError().isEmpty()) {
                 error.setText(statsModel.getError());
+                resetSummary.run();
                 return;
             }
             final ViewStatsOutputData data = statsModel.getData();
-            summary.setText(String.format(
-                    "Present: %d    Absent: %d    Excused: %d    Attendance rate: %.1f%%",
-                    data.getPresent(), data.getAbsent(), data.getExcused(),
-                    data.getAttendanceRate() * 100));
+            presentValue.setText(String.valueOf(data.getPresent()));
+            absentValue.setText(String.valueOf(data.getAbsent()));
+            excusedValue.setText(String.valueOf(data.getExcused()));
+            rateValue.setText(String.format("%.1f%%", data.getAttendanceRate() * 100));
         });
         session.addPropertyChangeListener(e -> {
             model.setRowCount(0);
-            summary.setText("No attendance records loaded yet.");
+            resetSummary.run();
             error.setText(" ");
-            if (isShowing()) { load.run(); }
+            if (isShowing()) {
+                load.run();
+            }
         });
         // Refresh when CardLayout brings this page to the foreground.
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
                 load.run();
+            }
+        });
+    }
+
+    private static JPanel statCard(String title, JLabel value) {
+        final JPanel card = new UiStyle.Card(null, 10);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBorder(UiStyle.pad(14, 12, 14, 12));
+        card.add(UiStyle.label(title, Font.BOLD, 12, UiStyle.MUTED));
+        card.add(UiStyle.gap(8));
+        card.add(value);
+        return card;
+    }
+
+    private static void configureColumns(JTable table) {
+        final int[] widths = {100, 140, 90, 100, 230};
+        for (int i = 0; i < widths.length; i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(UiStyle.px(widths[i]));
+        }
+        table.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                final String id = value == null ? "" : value.toString();
+                setText(id.length() > 8 ? id.substring(0, 8) + "…" : id);
+                setToolTipText(id);
+            }
+        });
+        table.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
+            private final DateTimeFormatter format = DateTimeFormatter.ofPattern("MMM d, HH:mm");
+
+            @Override
+            protected void setValue(Object value) {
+                if (value instanceof LocalDateTime date) {
+                    setText(date.format(format));
+                    setToolTipText(date.toString());
+                }
+                else {
+                    super.setValue(value);
+                    setToolTipText(null);
+                }
+            }
+        });
+        table.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable source, Object value,
+                    boolean selected, boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(source, value, selected, focused, row, column);
+                setFont(UiStyle.font(Font.BOLD, 12));
+                if (!selected) {
+                    switch (String.valueOf(value)) {
+                        case "PRESENT" -> setForeground(UiStyle.SUCCESS);
+                        case "ABSENT" -> setForeground(UiStyle.DANGER);
+                        case "EXCUSED" -> setForeground(UiStyle.AMBER);
+                        default -> setForeground(UiStyle.INK);
+                    }
+                }
+                setBorder(UiStyle.pad(0, 8, 0, 8));
+                return this;
+            }
+        });
+        table.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                super.setValue(value);
+                setToolTipText(value == null ? null : value.toString());
             }
         });
     }

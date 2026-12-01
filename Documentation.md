@@ -1561,6 +1561,29 @@ Players can view their own saved RSVP responses, while coaches can view response
 
 Regression tests cover cancelled-event rejection, attendance save routing, event-list authorization, repeated lookup prevention and RSVP response visibility.
 
+Additional L2 tests cover interactor validation and authorization,
+attendance save routing, RSVP visibility, history and statistics,
+controller input conversion, presenter output handling, and Swing
+interactions. The Swing tests verify attendance submission, RSVP
+selection and visibility, session resets, read-only history, and
+refresh behaviour.
+
+The Attendance, RSVP and My Stats pages reuse the application's
+shared `UiStyle` infrastructure for consistent typography, colours,
+cards, buttons, dropdowns and spacing. `L2FormStyles` delegates to
+the shared styling utilities rather than maintaining an independent
+visual theme.
+
+The updated layouts use centred content areas, external page
+headings, rounded cards and scrollable containers. The attendance
+roster adapts its height to the number of players, the RSVP response
+area has improved readability, and the attendance history table uses
+formatted dates, abbreviated event IDs and colour-coded attendance
+statuses. The New Event page also inherits the shared styling.
+
+These presentation changes preserve the existing use-case boundaries,
+authorization rules and persistence behaviour.
+
 ### Remaining policy decisions
 
 - Whether attendance recording should be restricted to events that have started or already occurred.

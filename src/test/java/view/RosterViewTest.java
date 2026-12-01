@@ -2,7 +2,9 @@ package view;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +22,7 @@ import interface_adapter.assign_coach.AssignCoachController;
 import interface_adapter.assign_coach.AssignCoachViewModel;
 import interface_adapter.create_team.CreateTeamController;
 import interface_adapter.create_team.CreateTeamViewModel;
+import use_case.create_team.CreateTeamInputBoundary;
 import interface_adapter.remove_player.RemovePlayerController;
 import interface_adapter.remove_player.RemovePlayerViewModel;
 import interface_adapter.view_roster.ViewRosterController;
@@ -43,6 +46,7 @@ class RosterViewTest {
     private Session session;
     private ViewRosterViewModel viewModel;
     private AssignCoachViewModel assignCoachViewModel;
+    private CreateTeamViewModel createTeamViewModel;
     private RosterView view;
 
     @BeforeEach
@@ -50,16 +54,30 @@ class RosterViewTest {
         session = new Session();
         viewModel = new ViewRosterViewModel();
         assignCoachViewModel = new AssignCoachViewModel();
+        createTeamViewModel = new CreateTeamViewModel();
         view = buildView(inputData -> loads++);
     }
 
     private RosterView buildView(ViewRosterInputBoundary viewRoster) {
+        return buildView(viewRoster, inputData -> { });
+    }
+
+    private RosterView buildView(ViewRosterInputBoundary viewRoster, CreateTeamInputBoundary createTeam) {
         return new RosterView(
-                new CreateTeamController(inputData -> { }, session), new CreateTeamViewModel(),
+                new CreateTeamController(createTeam, session), createTeamViewModel,
                 new AssignCoachController(inputData -> { }, session), assignCoachViewModel,
                 new AddPlayerController(inputData -> { }, session), new AddPlayerViewModel(),
                 new RemovePlayerController(inputData -> { }, session), new RemovePlayerViewModel(),
                 new ViewRosterController(viewRoster, session), viewModel, session);
+    }
+
+    /** A page on its own session and view models, so the one from setUp does not react too. */
+    private RosterView freshView(CreateTeamInputBoundary createTeam) {
+        session = new Session();
+        viewModel = new ViewRosterViewModel();
+        assignCoachViewModel = new AssignCoachViewModel();
+        createTeamViewModel = new CreateTeamViewModel();
+        return buildView(inputData -> loads++, createTeam);
     }
 
     private static Person person(String username, String name) {
@@ -144,5 +162,49 @@ class RosterViewTest {
         assertDoesNotThrow(() -> session.setCurrentUser(ADMIN));
 
         assertEquals("Could not load the roster: connection lost", view.statusText());
+    }
+
+    @Test
+    void aRefusedNewTeamKeepsTheFormOpenWithTheReasonAndTheTypedValues() {
+        view = freshView(
+                inputData -> createTeamViewModel.showError("A team with ID \"u12\" already exists."));
+        session.setCurrentUser(ADMIN);
+        view.clickNewTeam();
+        view.typeNewTeam("U12", "Raptors", "Soccer");
+
+        view.clickCreateTeam();
+
+        assertTrue(view.isNewTeamFormOpen());
+        assertEquals("A team with ID \"u12\" already exists.", view.newTeamStatus());
+        assertEquals("U12", view.typedTeamId());
+        assertEquals(" ", view.statusText(), "the refusal is shown in the form, not behind it");
+    }
+
+    @Test
+    void aSavedNewTeamClosesTheFormAndReloadsTheRoster() {
+        view = freshView(
+                inputData -> createTeamViewModel.showSuccess("Team Raptors created."));
+        session.setCurrentUser(ADMIN);
+        view.clickNewTeam();
+        view.typeNewTeam("u12", "Raptors", "Soccer");
+
+        view.clickCreateTeam();
+
+        assertFalse(view.isNewTeamFormOpen());
+        assertEquals("", view.typedTeamId());
+        assertEquals("Team Raptors created.", view.statusText());
+        assertEquals(2, loads, "one load at sign-in and one after the save");
+    }
+
+    @Test
+    void signingOutClosesAnOpenNewTeamForm() {
+        session.setCurrentUser(ADMIN);
+        view.clickNewTeam();
+        view.typeNewTeam("u12", "Raptors", "Soccer");
+
+        session.clearCurrentUser();
+
+        assertFalse(view.isNewTeamFormOpen());
+        assertEquals("", view.typedTeamId());
     }
 }

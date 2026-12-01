@@ -256,6 +256,180 @@ public final class L2WorkflowTest {
         assertEquals(1, statsOutput.data.getExcused());
     }
 
+    @Test
+    void cannotCorrectAttendanceThatDoesNotExist() {
+        current.username = "coach";
+
+        new EditAttendanceInteractor(fake, editOutput, current)
+                .execute(new EditAttendanceInputData(
+                        "e", "p", AttendanceRecord.Status.PRESENT));
+
+        assertNotNull(editOutput.error);
+        assertTrue(fake.attendance.isEmpty());
+    }
+
+    @Test
+    void cannotCorrectAttendanceForAnOutsider() {
+        current.username = "coach";
+
+        fake.attendance.add(new AttendanceRecord(
+                "e", "outsider",
+                AttendanceRecord.Status.ABSENT));
+
+        new EditAttendanceInteractor(fake, editOutput, current)
+                .execute(new EditAttendanceInputData(
+                        "e", "outsider",
+                        AttendanceRecord.Status.PRESENT));
+
+        assertNotNull(editOutput.error);
+        assertEquals(AttendanceRecord.Status.ABSENT,
+                fake.attendance.get(0).getStatus());
+    }
+
+    @Test
+    void playerCannotRsvpToCancelledEvent() {
+        current.username = "p";
+        event.cancel();
+
+        new RsvpInteractor(fake, rsvpOutput, current, CLOCK)
+                .execute(new RsvpInputData(
+                        "e", RsvpRecord.Response.YES));
+
+        assertNotNull(rsvpOutput.error);
+        assertTrue(fake.responses.isEmpty());
+    }
+
+    @Test
+    void outsiderCannotSubmitRsvp() {
+        current.username = "outsider";
+
+        new RsvpInteractor(fake, rsvpOutput, current, CLOCK)
+                .execute(new RsvpInputData(
+                        "e", RsvpRecord.Response.YES));
+
+        assertNotNull(rsvpOutput.error);
+        assertTrue(fake.responses.isEmpty());
+    }
+
+    @Test
+    void coachCannotViewCancelledEventResponses() {
+        current.username = "coach";
+        event.cancel();
+
+        new RsvpInteractor(fake, rsvpOutput, current, CLOCK)
+                .execute(new RsvpInputData("e", null));
+
+        assertNotNull(rsvpOutput.error);
+        assertNull(rsvpOutput.data);
+    }
+
+    @Test
+    void coachCannotViewPlayerAttendanceHistory() {
+        current.username = "coach";
+        fake.attendance.add(withNotes("Private player note"));
+
+        new ViewAttendanceHistoryInteractor(
+                fake, historyOutput, current)
+                .execute(new ViewAttendanceHistoryInputData());
+
+        assertNotNull(historyOutput.error);
+        assertNull(historyOutput.data);
+    }
+
+    @Test
+    void attendanceHistorySkipsMissingEvents() {
+        current.username = "p";
+
+        fake.attendance.add(withNotes("Existing event"));
+        fake.attendance.add(new AttendanceRecord(
+                "missing", "p",
+                AttendanceRecord.Status.ABSENT));
+
+        new ViewAttendanceHistoryInteractor(
+                fake, historyOutput, current)
+                .execute(new ViewAttendanceHistoryInputData());
+
+        assertNull(historyOutput.error);
+        assertEquals(1, historyOutput.data.getRows().size());
+    }
+
+    @Test
+    void emptyAttendanceHistoryReturnsEmptyList() {
+        current.username = "p";
+
+        new ViewAttendanceHistoryInteractor(
+                fake, historyOutput, current)
+                .execute(new ViewAttendanceHistoryInputData());
+
+        assertNull(historyOutput.error);
+        assertTrue(historyOutput.data.getRows().isEmpty());
+    }
+
+    @Test
+    void statsExcludeOtherPlayersRecords() {
+        current.username = "p";
+
+        fake.attendance.add(withNotes(""));
+        fake.attendance.add(new AttendanceRecord(
+                "e2", "outsider",
+                AttendanceRecord.Status.ABSENT));
+
+        new ViewStatsInteractor(fake, statsOutput, current)
+                .execute(new ViewStatsInputData());
+
+        assertNotNull(statsOutput.data);
+        assertEquals(1, statsOutput.data.getPresent());
+        assertEquals(0, statsOutput.data.getAbsent());
+        assertEquals(1.0,
+                statsOutput.data.getAttendanceRate(), 0.0001);
+    }
+
+    @Test
+    void statsWithMixedStatusesCalculateCorrectRate() {
+        current.username = "p";
+
+        fake.attendance.add(withNotes(""));
+        fake.attendance.add(new AttendanceRecord(
+                "e2", "p", AttendanceRecord.Status.ABSENT));
+        fake.attendance.add(new AttendanceRecord(
+                "e3", "p", AttendanceRecord.Status.EXCUSED));
+
+        new ViewStatsInteractor(fake, statsOutput, current)
+                .execute(new ViewStatsInputData());
+
+        assertNotNull(statsOutput.data);
+        assertEquals(1, statsOutput.data.getPresent());
+        assertEquals(1, statsOutput.data.getAbsent());
+        assertEquals(1, statsOutput.data.getExcused());
+        assertEquals(0.5,
+                statsOutput.data.getAttendanceRate(), 0.0001);
+    }
+
+    @Test
+    void playerWithNoAttendanceHasZeroStats() {
+        current.username = "p";
+
+        new ViewStatsInteractor(fake, statsOutput, current)
+                .execute(new ViewStatsInputData());
+
+        assertNotNull(statsOutput.data);
+        assertEquals(0, statsOutput.data.getPresent());
+        assertEquals(0, statsOutput.data.getAbsent());
+        assertEquals(0, statsOutput.data.getExcused());
+        assertEquals(0.0,
+                statsOutput.data.getAttendanceRate(), 0.0001);
+    }
+
+    @Test
+    void coachCannotRequestPlayerStats() {
+        current.username = "coach";
+
+        new ViewStatsInteractor(fake, statsOutput, current)
+                .execute(new ViewStatsInputData());
+
+        assertNull(statsOutput.data);
+    }
+
     private AttendanceRecord withNotes(String notes) {
         AttendanceRecord record = new AttendanceRecord("e", "p", AttendanceRecord.Status.PRESENT);
         record.setStatsNotes(notes);

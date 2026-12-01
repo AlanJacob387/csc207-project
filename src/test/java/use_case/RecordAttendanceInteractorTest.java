@@ -171,6 +171,130 @@ public class RecordAttendanceInteractorTest {
         assertEquals(0, store.rosterWrites);
         assertEquals(0, store.singleWrites);
     }
+
+    @Test
+    void rejectsMissingRosterPlayer() {
+        current.username = "coach";
+        team.addPlayer("player2");
+
+        interactor().execute(new RecordAttendanceInputData(
+                "event", status()));
+
+        assertNotNull(output.failure);
+        assertEquals(0, store.rosterWrites);
+        assertEquals(0, store.singleWrites);
+    }
+
+    @Test
+    void rejectsMissingAttendanceStatus() {
+        current.username = "coach";
+
+        final Map<String, AttendanceRecord.Status> incomplete =
+                new LinkedHashMap<>();
+        incomplete.put("player", null);
+
+        interactor().execute(new RecordAttendanceInputData(
+                "event", incomplete));
+
+        assertNotNull(output.failure);
+        assertTrue(output.failure.contains("missing"));
+        assertEquals(0, store.rosterWrites);
+    }
+
+    @Test
+    void rejectsNotesForAnOutsider() {
+        current.username = "coach";
+
+        interactor().execute(new RecordAttendanceInputData(
+                "event", status(),
+                Map.of("intruder", "Unauthorized note")));
+
+        assertNotNull(output.failure);
+        assertEquals(0, store.rosterWrites);
+        assertEquals(0, store.singleWrites);
+    }
+
+    @Test
+    void rejectsUnknownEvent() {
+        current.username = "coach";
+
+        interactor().execute(new RecordAttendanceInputData(
+                "unknown", status()));
+
+        assertNotNull(output.failure);
+        assertTrue(output.failure.contains("Event not found"));
+        assertEquals(0, store.rosterWrites);
+    }
+
+    @Test
+    void playerCannotLoadCoachRoster() {
+        current.username = "player";
+
+        interactor().loadRoster("event");
+
+        assertNotNull(output.failure);
+        assertNull(output.roster);
+    }
+
+    @Test
+    void newRosterPlayerRequiresBulkSave() {
+        current.username = "coach";
+        team.addPlayer("player2");
+
+        store.saved = List.of(new AttendanceRecord(
+                "event", "player",
+                AttendanceRecord.Status.PRESENT));
+
+        interactor().execute(new RecordAttendanceInputData(
+                "event", Map.of(
+                        "player", AttendanceRecord.Status.PRESENT,
+                        "player2", AttendanceRecord.Status.ABSENT)));
+
+        assertNull(output.failure);
+        assertEquals(1, store.rosterWrites);
+        assertEquals(0, store.singleWrites);
+        assertEquals(2, store.saved.size());
+    }
+
+    @Test
+    void changingOnlyNotesUsesSingleRecordUpdate() {
+        current.username = "coach";
+
+        final AttendanceRecord existing =
+                new AttendanceRecord("event", "player",
+                        AttendanceRecord.Status.PRESENT);
+        existing.setStatsNotes("Old note");
+        store.saved = List.of(existing);
+
+        interactor().execute(new RecordAttendanceInputData(
+                "event", status(),
+                Map.of("player", "New note")));
+
+        assertNull(output.failure);
+        assertEquals(1, store.singleWrites);
+        assertEquals(0, store.rosterWrites);
+        assertEquals("New note",
+                store.saved.get(0).getStatsNotes());
+    }
+
+    @Test
+    void failedSingleCorrectionPreservesExistingAttendance() {
+        current.username = "coach";
+
+        store.saved = List.of(new AttendanceRecord(
+                "event", "player",
+                AttendanceRecord.Status.ABSENT));
+
+        store.failWrite = true;
+
+        interactor().execute(new RecordAttendanceInputData(
+                "event", status()));
+
+        assertNotNull(output.failure);
+        assertEquals(AttendanceRecord.Status.ABSENT,
+                store.saved.get(0).getStatus());
+        assertEquals(0, store.singleWrites);
+    }
     private final class Fake implements RecordAttendanceDataAccessInterface {
         List<AttendanceRecord> saved = List.of();
         boolean failWrite;

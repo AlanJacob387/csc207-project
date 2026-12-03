@@ -1437,7 +1437,8 @@ For the weather step, use a network connection and an event within the 16-day wi
 
 - **Attendance record:** The actual outcome of one player's participation in one event, recorded by the assigned coach. Allowed values are `PRESENT`, `ABSENT`, and `EXCUSED`.
 - **RSVP:** A player's intention to attend a future event (`YES` or `NO`). Legacy `MAYBE` responses remain supported by the persistence layer. An RSVP is *not* an attendance record.
-- **Roster:** The usernames of the players currently assigned to a team.- **Attendance history:** Past event attendance records for the currently authenticated player.
+- **Roster:** The usernames of the players currently assigned to a team.
+- **Attendance history:** Attendance records for the currently authenticated player, restricted to existing, non-cancelled events whose scheduled start time has been reached.
 - **Attendance rate:** Present / (Present + Absent); Excused does not contribute to the denominator. The team should ratify this policy if a different interpretation is expected.
 - **Performance notes:** Optional free-text `statsNotes` attached to an attendance record. Structured per-sport statistics are contingent on decision D1.
 
@@ -1494,7 +1495,7 @@ sequenceDiagram
     UseCase->>DAO: get(actor), getEvent(), getTeam()
     DAO-->>UseCase: User, Event, Team
 
-    alt Unauthorized, cancelled event or invalid roster
+    alt Unauthorized, cancelled or not-yet-started event, or invalid roster
         UseCase->>Presenter: prepareFailView(message)
     else Valid submission
         UseCase->>DAO: getAttendanceFor(eventId)
@@ -1540,7 +1541,7 @@ The L2 use cases are supported by both `FileAppDataAccessObject` and `SupabaseAp
 - Historical attendance is preserved when players are removed from a team's current roster.
 - Attendance corrections update an existing record's status and performance notes.
 - RSVP responses are persisted independently of recorded attendance.
-- Attendance history and player statistics use the same persisted attendance records in both stores.
+- Attendance history and player statistics apply the same eligibility rule to persisted attendance records in both stores: the event must exist, have reached its scheduled start time and not be cancelled. Excluded records remain in storage.
 - The local store returns defensive copies of mutable attendance records and restores its in-memory state when persistence fails.
 - Malformed RSVP data is handled by the existing file validation and quarantine mechanism.
 - The legacy `saveAttendance` method is retained for compatibility and delegates to the roster-saving operation.
@@ -1553,9 +1554,9 @@ The database owner has applied the updated schema to the shared Supabase project
 
 ### Review follow-up
 
-Attendance roster loading and both attendance-writing paths reject cancelled events. The decision between a single-record correction and a whole-roster save is made in the use-case layer rather than the Swing view.
+Attendance roster loading and both attendance-writing paths reject cancelled events and events that have not reached their scheduled start time (including events with no scheduled time). The decision between a single-record correction and a whole-roster save is made in the use-case layer rather than the Swing view.
 
-Event-list and attendance-history lookups use per-execution caches to avoid repeated hosted database requests. Event labels and RSVP response rows are formatted by presenters, and attendance-rate calculation belongs to the stats interactor.
+Event-list, attendance-history and statistics lookups use per-execution caches to avoid repeated hosted database requests. Event labels and RSVP response rows are formatted by presenters, and attendance-rate calculation belongs to the stats interactor.
 
 Players can view their own saved RSVP responses, while coaches can view responses for all current roster players, including those who have not responded. The RSVP event list excludes past and cancelled events.
 
@@ -1584,9 +1585,13 @@ statuses. The New Event page also inherits the shared styling.
 These presentation changes preserve the existing use-case boundaries,
 authorization rules and persistence behaviour.
 
-### Remaining policy decisions
+### Attendance eligibility follow-up
 
-- Whether attendance recording should be restricted to events that have started or already occurred.
-- Whether and how coaches should be able to correct historical attendance for players who are no longer members of the team.
+The scheduled start time is the inclusive boundary for attendance roster loading, recording and corrections. Time-based validation uses an injectable clock, defaulting to the system's local time, consistent with the application's event date/time model. RSVP continues to be available only before the event starts.
 
-The existing behaviour is retained until these policies are agreed by the team.
+Attendance history and statistics exclude records associated with missing, cancelled, future or undated events without deleting those records. Both use the same eligibility rule and cache event lookups within each execution. Regression tests cover the timing boundary, future-event rejection, cancellation after recording, missing-event filtering, consistent history/statistics totals and event-lookup caching.
+
+### Remaining policy decision and known limitation
+
+- Whether and how coaches should be able to correct historical attendance for players who are no longer members of the team. The existing behaviour is retained until the team agrees on a policy.
+- Attendance submissions do not detect concurrent or stale form edits. A submission may overwrite attendance changes saved by another session after the form was loaded. Conflict detection is deferred.

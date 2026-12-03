@@ -1,17 +1,23 @@
 package use_case.record_attendance;
 
 import java.io.UncheckedIOException;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
+
 import entity.AttendanceRecord;
 import entity.Event;
 import entity.Team;
 import entity.User;
 import entity.Role;
+import use_case.attendance.AttendanceEventPolicy;
 import use_case.current_user.CurrentUserInterface;
 
 /** Validates a coach's complete roster before committing it as a single write. */
@@ -19,17 +25,28 @@ public final class RecordAttendanceInteractor implements RecordAttendanceInputBo
     private final RecordAttendanceDataAccessInterface dataAccess;
     private final RecordAttendanceOutputBoundary presenter;
     private final CurrentUserInterface currentUser;
+    private final Clock clock;
+
     public RecordAttendanceInteractor(RecordAttendanceDataAccessInterface dataAccess,
             RecordAttendanceOutputBoundary presenter, CurrentUserInterface currentUser) {
+        this(dataAccess, presenter, currentUser, Clock.systemDefaultZone());
+    }
+
+    public RecordAttendanceInteractor(RecordAttendanceDataAccessInterface dataAccess,
+            RecordAttendanceOutputBoundary presenter, CurrentUserInterface currentUser,
+            Clock clock) {
         this.dataAccess = dataAccess;
         this.presenter = presenter;
         this.currentUser = currentUser;
+        this.clock = clock;
     }
+
     /** Lists all players and current statuses only for the event's assigned coach. */
     @Override
     public void loadRoster(String eventId) {
         if (eventId == null || eventId.isBlank()) {
-            presenter.prepareFailView("Choose an event."); return;
+            presenter.prepareFailView("Choose an event.");
+            return;
         }
         try {
             final User actor = dataAccess.get(currentUser.getCurrentUsername());
@@ -44,15 +61,19 @@ public final class RecordAttendanceInteractor implements RecordAttendanceInputBo
                 presenter.prepareFailView("Cannot load attendance for a cancelled event.");
                 return;
             }
-            final Map<String, AttendanceRecord.Status> previous = new java.util.HashMap<>();
-            final Map<String, String> savedNotes = new java.util.HashMap<>();
+            if (!AttendanceEventPolicy.hasStarted(event, LocalDateTime.now(clock))) {
+                presenter.prepareFailView("Attendance is only available once the event has started.");
+                return;
+            }
+            final Map<String, AttendanceRecord.Status> previous = new HashMap<>();
+            final Map<String, String> savedNotes = new HashMap<>();
             for (AttendanceRecord record : dataAccess.getAttendanceFor(eventId)) {
                 previous.put(record.getPlayerUsername(), record.getStatus());
                 savedNotes.put(record.getPlayerUsername(),
                         record.getStatsNotes() == null ? "" : record.getStatsNotes());
             }
-            final Map<String, AttendanceRecord.Status> roster = new java.util.LinkedHashMap<>();
-            final Map<String, String> notes = new java.util.LinkedHashMap<>();
+            final Map<String, AttendanceRecord.Status> roster = new LinkedHashMap<>();
+            final Map<String, String> notes = new LinkedHashMap<>();
             for (String player : team.getPlayerUsernames()) {
                 roster.put(player, previous.get(player));
                 notes.put(player, savedNotes.getOrDefault(player, ""));
@@ -95,6 +116,10 @@ public final class RecordAttendanceInteractor implements RecordAttendanceInputBo
                 presenter.prepareFailView("Only the event team's coach can record attendance.");
                 return;
             }
+            if (!AttendanceEventPolicy.hasStarted(event, LocalDateTime.now(clock))) {
+                presenter.prepareFailView("Attendance is only available once the event has started.");
+                return;
+            }
             final List<String> players = team.getPlayerUsernames();
             final Map<String, AttendanceRecord.Status> statuses = data.getStatuses();
             final Map<String, String> notes = data.getNotes();
@@ -108,7 +133,7 @@ public final class RecordAttendanceInteractor implements RecordAttendanceInputBo
                 return;
             }
             final List<AttendanceRecord> records = new ArrayList<>();
-            final Map<String, AttendanceRecord> oldRecords = new java.util.HashMap<>();
+            final Map<String, AttendanceRecord> oldRecords = new HashMap<>();
             for (AttendanceRecord old : dataAccess.getAttendanceFor(event.getEventId())) {
                 oldRecords.put(old.getPlayerUsername(), old);
             }
@@ -131,19 +156,14 @@ public final class RecordAttendanceInteractor implements RecordAttendanceInputBo
             boolean hasUnrecordedPlayers = false;
 
             for (AttendanceRecord record : records) {
-                final AttendanceRecord old =
-                        oldRecords.get(record.getPlayerUsername());
-
+                final AttendanceRecord old = oldRecords.get(record.getPlayerUsername());
                 if (old == null) {
                     hasUnrecordedPlayers = true;
                     changedRecords.add(record);
                 }
                 else {
-                    final String oldNote = old.getStatsNotes() == null
-                            ? "" : old.getStatsNotes();
-                    final String newNote = record.getStatsNotes() == null
-                            ? "" : record.getStatsNotes();
-
+                    final String oldNote = old.getStatsNotes() == null ? "" : old.getStatsNotes();
+                    final String newNote = record.getStatsNotes() == null ? "" : record.getStatsNotes();
                     if (record.getStatus() != old.getStatus()
                             || !Objects.equals(oldNote, newNote)) {
                         changedRecords.add(record);
@@ -152,21 +172,17 @@ public final class RecordAttendanceInteractor implements RecordAttendanceInputBo
             }
 
             if (changedRecords.isEmpty()) {
-                presenter.prepareSuccessView(
-                        new RecordAttendanceOutputData(event.getEventId(), 0));
+                presenter.prepareSuccessView(new RecordAttendanceOutputData(event.getEventId(), 0));
                 return;
             }
 
             if (changedRecords.size() == 1 && !hasUnrecordedPlayers) {
                 dataAccess.updateAttendanceRecord(changedRecords.get(0));
-                presenter.prepareSuccessView(
-                        new RecordAttendanceOutputData(event.getEventId(), 1));
+                presenter.prepareSuccessView(new RecordAttendanceOutputData(event.getEventId(), 1));
             }
             else {
                 dataAccess.saveAttendanceRoster(event.getEventId(), records);
-                presenter.prepareSuccessView(
-                        new RecordAttendanceOutputData(
-                                event.getEventId(), records.size()));
+                presenter.prepareSuccessView(new RecordAttendanceOutputData(event.getEventId(), records.size()));
             }
         }
         catch (IllegalStateException | UncheckedIOException ex) {

@@ -214,6 +214,22 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
         client.upsert(TEAMS, "teamId", EntityJsonMapper.toJson(team));
     }
 
+    /**
+     * Inserts a new team, refusing an id that is already stored.
+     *
+     * A plain POST uses PostgREST's strict resolution, so a repeated primary key
+     * answers 409, and two admins creating the same id cannot overwrite each other.
+     */
+    @Override
+    public void createTeam(Team team) {
+        try {
+            client.insert(TEAMS, EntityJsonMapper.toJson(team), "the team insert");
+        }
+        catch (PostgrestClient.Conflict ex) {
+            throw new IllegalStateException("A team already exists with id " + team.getTeamId(), ex);
+        }
+    }
+
     @Override
     public List<Team> getAllTeams() {
         final List<Team> teams = new ArrayList<>();

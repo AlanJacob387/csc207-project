@@ -115,6 +115,27 @@ import use_case.view_notifications.ViewNotificationsInteractor;
 import use_case.submit_absence_notice.SubmitAbsenceNoticeInteractor;
 import use_case.view_absence_notices.ViewAbsenceNoticesInteractor;
 import use_case.link_parent_to_player.LinkParentToPlayerInteractor;
+import interface_adapter.assign_coach.AssignCoachController;
+import interface_adapter.assign_coach.AssignCoachPresenter;
+import interface_adapter.assign_coach.AssignCoachViewModel;
+import interface_adapter.create_team.CreateTeamController;
+import interface_adapter.create_team.CreateTeamPresenter;
+import interface_adapter.create_team.CreateTeamViewModel;
+import interface_adapter.add_player.AddPlayerController;
+import interface_adapter.add_player.AddPlayerPresenter;
+import interface_adapter.add_player.AddPlayerViewModel;
+import interface_adapter.remove_player.RemovePlayerController;
+import interface_adapter.remove_player.RemovePlayerPresenter;
+import interface_adapter.remove_player.RemovePlayerViewModel;
+import interface_adapter.view_roster.ViewRosterController;
+import interface_adapter.view_roster.ViewRosterPresenter;
+import interface_adapter.view_roster.ViewRosterViewModel;
+import use_case.assign_coach.AssignCoachInteractor;
+import use_case.create_team.CreateTeamInteractor;
+import use_case.add_player.AddPlayerInteractor;
+import use_case.remove_player.RemovePlayerInteractor;
+import use_case.view_roster.ViewRosterInteractor;
+import view.RosterView;
 import view.AnnouncementsView;
 import view.AppShell;
 import view.ChangePasswordView;
@@ -272,9 +293,6 @@ public class AppBuilder {
         appShell.addPage("Events", eventsListView);
         appShell.addPage("My Stats",
                 placeholder("My Stats - TODO (view_stats use case)"), Role.PLAYER);
-        appShell.addPage("Roster",
-                placeholder("Roster - TODO (manage_teams use case)"),
-                Role.ADMIN, Role.COACH);
 
         viewManager.register(ViewManager.APP, appShell);
         return this;
@@ -581,6 +599,44 @@ public class AppBuilder {
                 new ChangePasswordInteractor(dataAccess, presenter, session));
 
         changePasswordView.setChangePasswordController(controller);
+        return this;
+    }
+
+    /**
+     * Adds the Roster page with the create team, assign coach, add player,
+     * remove player and view roster use cases. Admins and coaches see the page. Call it after addAppShell().
+     *
+     * @return this builder, so the calls can be chained
+     */
+    public AppBuilder addRosterUseCases() {
+        final CreateTeamViewModel createTeamViewModel = new CreateTeamViewModel();
+        final AssignCoachViewModel assignCoachViewModel = new AssignCoachViewModel();
+        final AddPlayerViewModel addPlayerViewModel = new AddPlayerViewModel();
+        final RemovePlayerViewModel removePlayerViewModel = new RemovePlayerViewModel();
+        final ViewRosterViewModel viewRosterViewModel = new ViewRosterViewModel();
+
+        final CreateTeamController createTeamController = new CreateTeamController(
+                new CreateTeamInteractor(dataAccess, new CreateTeamPresenter(createTeamViewModel)),
+                session);
+        final AssignCoachController assignCoachController = new AssignCoachController(
+                new AssignCoachInteractor(dataAccess, new AssignCoachPresenter(assignCoachViewModel)),
+                session);
+        final AddPlayerController addPlayerController = new AddPlayerController(
+                new AddPlayerInteractor(dataAccess, new AddPlayerPresenter(addPlayerViewModel)),
+                session);
+        final RemovePlayerController removePlayerController = new RemovePlayerController(
+                new RemovePlayerInteractor(dataAccess, new RemovePlayerPresenter(removePlayerViewModel)),
+                session);
+        final ViewRosterController viewRosterController = new ViewRosterController(
+                new ViewRosterInteractor(dataAccess, new ViewRosterPresenter(viewRosterViewModel)),
+                session);
+
+        appShell.addPage("Roster", new RosterView(createTeamController, createTeamViewModel,
+                assignCoachController, assignCoachViewModel,
+                addPlayerController, addPlayerViewModel,
+                removePlayerController, removePlayerViewModel,
+                viewRosterController, viewRosterViewModel, session),
+                Role.ADMIN, Role.COACH);
         return this;
     }
 

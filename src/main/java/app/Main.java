@@ -44,6 +44,7 @@ public class Main {
                     .addNotificationUseCase()
                     .addAbsenceNoticeUseCases()
                     .addParentLinksUseCase()
-                    .addWeatherUseCases();
+                    .addWeatherUseCases()
+                    .addRosterUseCases();
     }
 }

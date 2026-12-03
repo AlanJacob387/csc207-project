@@ -68,7 +68,7 @@ The L5 features below are implemented on `daniel/l5-completion` and await teamma
 | Parent links | Aarav's L4 dependency, implemented here for the requested parent features | Admins link and unlink existing parent/player accounts. Links also authorize parent calendar, announcement, and notification reads |
 | Weather | Daniel (L5) | On-demand event forecasts, cache/error states, and upcoming-event rain flags |
 | Attendance, RSVP, history, stats | Aidan (L2) | Work remains on a separate branch under review |
-| Roster management | Aarav (L4) | Work remains on a separate branch under review |
+| Roster management | Aarav (L4) | Admins create teams, assign active coaches, and add or remove active players on the **Roster** page. Coaches see the teams they coach |
 
 ## Delivery checks — November 23, 2026
 

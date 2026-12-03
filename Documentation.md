@@ -194,7 +194,8 @@ Each slice is a pair of packages with the same name:
 
 **Where views are built.** Only three methods exist purely to build views: `addLoginView()`, `addSignupView()` and `addChangePasswordView()`. The other pages are built inside larger methods:
 
-- `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, plus placeholder panels for My Stats and Roster.
+- `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, plus a placeholder panel for My Stats.
+- `addRosterUseCases()` builds `RosterView`, because that view takes its five controllers in its constructor.
 - `addViewEventDetailsUseCase()` builds the `EventDetailsView` panel. The panel is built once. Each call to `open()` creates a new modal `JDialog` around it and disposes that dialog when it closes.
 - `addCreateEventUseCase()` builds `CreateEventView`, because that view takes its controller in its constructor.
 - `addAnnouncementUseCases()` wires two use cases (`post_announcement` and `view_announcements`) and builds the `AnnouncementsView` that both of them share.
@@ -225,9 +226,9 @@ Each slice is a pair of packages with the same name:
     - `eventsListView` (`addBrowseEventsUseCase()`)
     - `eventDetailsView` (`addEditEventUseCase()`, `addCancelEventUseCase()`)
   - **Crash later.** `addSignupUseCase()` and `addLogoutUseCase()` only pass `loginViewModel` into a presenter constructor, so a null there is stored without complaint. It fails later: at the first successful sign-up, when `SignupPresenter` writes the welcome message to it, and at the first logout attempt, when `LogoutPresenter` clears it or writes an error to it.
-- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. `addAppShell()` adds the first four (Calendar, Events, My Stats, Roster), so those always lead. Pages added by later methods are appended in `Main`'s call order: New Event (`addCreateEventUseCase()`), Account (`addChangePasswordView()`), then Announcements. A coach currently sees Calendar, Events, Roster, New Event, Account, Announcements.
+- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. `addAppShell()` adds the first three (Calendar, Events, My Stats), so those always lead. Pages added by later methods are appended in `Main`'s call order. A coach currently sees Calendar, Events, New Event, Account, Announcements, Notifications, Absence notices, Weather, Roster.
 - **Edit, cancel and browse follow `addViewEventDetailsUseCase()`.** That method creates the one `EventDetailsView` panel and connects it to the calendar. `addEditEventUseCase()` and `addCancelEventUseCase()` call `eventDetailsView.set...Controller(...)` straight away, so they would fail with a `NullPointerException` if the panel did not exist yet. `addBrowseEventsUseCase()` only reads `eventDetailsView` inside its row-click callback, so it would not crash at startup, but the first click would fail if the panel were never created. It is kept after for the same reason, and so `Main` shows the dependency. What the three slices share is the panel and its controllers; the `JDialog` around it is new on every `open()`. The panel's close callback is always `calendarView::refresh`, so closing it reloads the calendar even when it was opened from the Events page. The Events page reloads itself separately once `open()` returns.
-- **Announcements are last.** `addAnnouncementUseCases()` runs last in `Main`, so Announcements is the last item in the sidebar. Moving it up means moving that call earlier in `Main`.
+- **Roster is last.** `addRosterUseCases()` runs last in `Main`, so Roster is the last item in the sidebar. Moving it up means moving that call earlier in `Main`.
 
 ## 3. Use cases
 
@@ -1022,8 +1023,13 @@ sign-in page, paste the project URL and publishable key, test and save
   `ManageUsersDataAccessInterface` includes `updateRole` and `updateActive`, which
   `ListAccountsInteractor` never calls. Splitting it would duplicate the
   administrator interface for one method, so it is recorded here instead.
-- Attendance, RSVP, stats and roster management are maintained on the other
-  lanes' branches and remain subject to integration and review.
+- Attendance, RSVP and stats are maintained on Aidan's branch and remain subject
+  to integration and review.
+- **Simultaneous roster edits on the hosted store.** Assign coach, add player and
+  remove player read a team and save the whole row back, so if two admins change
+  the same team at the same moment, the later save drops the earlier change.
+  Creating a team does not have this gap: it is a strict insert, so a team ID
+  another admin has just created is refused instead of replaced.
 - **A hosted event save is two requests.** Saving or changing an event writes the
   event and then its notification, and PostgREST has no transaction across the two.
   If the second fails the event stays saved, the caller is told the feed missed it,

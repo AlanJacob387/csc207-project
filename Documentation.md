@@ -194,7 +194,8 @@ Each slice is a pair of packages with the same name:
 
 **Where views are built.** Only three methods exist purely to build views: `addLoginView()`, `addSignupView()` and `addChangePasswordView()`. The other pages are built inside larger methods:
 
-- `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, plus a placeholder panel for Roster.
+- `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`.
+- `addRosterUseCases()` builds `RosterView`, because that view takes its five controllers in its constructor.
 - `addViewEventDetailsUseCase()` builds the `EventDetailsView` panel. The panel is built once. Each call to `open()` creates a new modal `JDialog` around it and disposes that dialog when it closes.
 - `addCreateEventUseCase()` builds `CreateEventView`, because that view takes its controller in its constructor.
 - `addAnnouncementUseCases()` wires two use cases (`post_announcement` and `view_announcements`) and builds the `AnnouncementsView` that both of them share.
@@ -225,7 +226,7 @@ Each slice is a pair of packages with the same name:
     - `eventsListView` (`addBrowseEventsUseCase()`)
     - `eventDetailsView` (`addEditEventUseCase()`, `addCancelEventUseCase()`)
   - **Crash later.** `addSignupUseCase()` and `addLogoutUseCase()` only pass `loginViewModel` into a presenter constructor, so a null there is stored without complaint. It fails later: at the first successful sign-up, when `SignupPresenter` writes the welcome message to it, and at the first logout attempt, when `LogoutPresenter` clears it or writes an error to it.
-- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. `addAppShell()` adds Calendar, Events and Roster. Pages added by later methods are appended in `Main`'s call order, including Attendance, RSVP and My Stats through the L2 builder methods.
+- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. `addAppShell()` adds Calendar and Events. Pages added by later methods are appended in `Main`'s call order, including Roster through the L4 builder method and then Attendance, RSVP and My Stats through the L2 builder methods.
 - **Edit, cancel and browse follow `addViewEventDetailsUseCase()`.** That method creates the one `EventDetailsView` panel and connects it to the calendar. `addEditEventUseCase()` and `addCancelEventUseCase()` call `eventDetailsView.set...Controller(...)` straight away, so they would fail with a `NullPointerException` if the panel did not exist yet. `addBrowseEventsUseCase()` only reads `eventDetailsView` inside its row-click callback, so it would not crash at startup, but the first click would fail if the panel were never created. It is kept after for the same reason, and so `Main` shows the dependency. What the three slices share is the panel and its controllers; the `JDialog` around it is new on every `open()`. The panel's close callback is always `calendarView::refresh`, so closing it reloads the calendar even when it was opened from the Events page. The Events page reloads itself separately once `open()` returns.
 - **Announcements order.** The Announcements page is added by `addAnnouncementUseCases()` in `Main`. Its position in the sidebar follows the builder call order.
 
@@ -1021,7 +1022,12 @@ sign-in page, paste the project URL and publishable key, test and save
   `ManageUsersDataAccessInterface` includes `updateRole` and `updateActive`, which
   `ListAccountsInteractor` never calls. Splitting it would duplicate the
   administrator interface for one method, so it is recorded here instead.
-- Attendance, RSVP and stats are integrated with both persistence implementations in PR #11 and await review. Roster management remains on the L4 branch and is subject to separate integration and review.
+- Attendance, RSVP and stats are integrated with both persistence implementations in PR #11 and await review. Roster management from merged PR #14 is integrated with this branch.
+- **Simultaneous roster edits on the hosted store.** Assign coach, add player and
+  remove player read a team and save the whole row back, so if two admins change
+  the same team at the same moment, the later save drops the earlier change.
+  Creating a team does not have this gap: it is a strict insert, so a team ID
+  another admin has just created is refused instead of replaced.
 - **A hosted event save is two requests.** Saving or changing an event writes the
   event and then its notification, and PostgREST has no transaction across the two.
   If the second fails the event stays saved, the caller is told the feed missed it,
@@ -1531,7 +1537,7 @@ sequenceDiagram
 
 ### Outstanding decision
 
-Decision D1 is still not explicitly resolved in the uploaded project plan. This L2 implementation uses the existing free-text `statsNotes` for performance. The conditional `record_stats` use case (UC-C6) must not be marked complete unless the team selects structured statistics and approves its schema. L2 integration with the updated L1/L3 application and persistence layers is complete in PR #11. Final review and reconciliation with the L4 branch remain pending.
+Decision D1 is still not explicitly resolved in the uploaded project plan. This L2 implementation uses the existing free-text `statsNotes` for performance. The conditional `record_stats` use case (UC-C6) must not be marked complete unless the team selects structured statistics and approves its schema. L2 integration with the updated L1/L3 application and persistence layers is complete in PR #11. Roster management from PR #14 is integrated; final review of PR #11 remains pending.
 
 ### Hosted database integration
 

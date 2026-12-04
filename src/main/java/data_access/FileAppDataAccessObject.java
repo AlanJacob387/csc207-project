@@ -371,6 +371,32 @@ public class FileAppDataAccessObject implements AppDataStore {
     }
 
     /**
+     * Saves a new team, refusing an id that is already stored instead of replacing
+     * that team. The check and the save happen under one lock, so two admins
+     * creating the same id cannot overwrite each other.
+     *
+     * @param team the team to create
+     * @throws IllegalStateException if a team with that id already exists
+     */
+    public synchronized void createTeam(Team team) {
+        final String teamId = team.getTeamId();
+        // Team IDs that differ only in capital letters are one team, as usernames are.
+        for (String stored : teams.keySet()) {
+            if (stored.equalsIgnoreCase(teamId)) {
+                throw new IllegalStateException("A team already exists with id " + stored);
+            }
+        }
+        teams.put(teamId, copyTeam(team));
+        try {
+            persist();
+        }
+        catch (RuntimeException ex) {
+            teams.remove(teamId);
+            throw ex;
+        }
+    }
+
+    /**
      * Looks up a team.
      *
      * @param teamId the team id

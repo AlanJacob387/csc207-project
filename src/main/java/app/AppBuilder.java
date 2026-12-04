@@ -1,6 +1,5 @@
 package app;
 
-import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
@@ -9,9 +8,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 
 import data_access.AppDataStore;
 import data_access.DatabaseConfig;
@@ -26,6 +23,12 @@ import entity.User;
 import entity.UserFactory;
 import interface_adapter.Session;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.add_player.AddPlayerController;
+import interface_adapter.add_player.AddPlayerPresenter;
+import interface_adapter.add_player.AddPlayerViewModel;
+import interface_adapter.assign_coach.AssignCoachController;
+import interface_adapter.assign_coach.AssignCoachPresenter;
+import interface_adapter.assign_coach.AssignCoachViewModel;
 import interface_adapter.browse_events.BrowseEventsController;
 import interface_adapter.browse_events.BrowseEventsPresenter;
 import interface_adapter.browse_events.BrowseEventsViewModel;
@@ -38,6 +41,9 @@ import interface_adapter.change_password.ChangePasswordViewModel;
 import interface_adapter.create_event.CreateEventController;
 import interface_adapter.create_event.CreateEventPresenter;
 import interface_adapter.create_event.CreateEventViewModel;
+import interface_adapter.create_team.CreateTeamController;
+import interface_adapter.create_team.CreateTeamPresenter;
+import interface_adapter.create_team.CreateTeamViewModel;
 import interface_adapter.database_settings.DatabaseSettingsController;
 import interface_adapter.database_settings.DatabaseSettingsPresenter;
 import interface_adapter.database_settings.DatabaseSettingsViewModel;
@@ -76,6 +82,9 @@ import interface_adapter.post_announcement.PostAnnouncementViewModel;
 import interface_adapter.record_attendance.RecordAttendanceController;
 import interface_adapter.record_attendance.RecordAttendancePresenter;
 import interface_adapter.record_attendance.RecordAttendanceViewModel;
+import interface_adapter.remove_player.RemovePlayerController;
+import interface_adapter.remove_player.RemovePlayerPresenter;
+import interface_adapter.remove_player.RemovePlayerViewModel;
 import interface_adapter.rsvp.RsvpController;
 import interface_adapter.rsvp.RsvpPresenter;
 import interface_adapter.rsvp.RsvpViewModel;
@@ -102,6 +111,9 @@ import interface_adapter.view_event_weather.ViewEventWeatherViewModel;
 import interface_adapter.view_notifications.ViewNotificationsController;
 import interface_adapter.view_notifications.ViewNotificationsPresenter;
 import interface_adapter.view_notifications.ViewNotificationsViewModel;
+import interface_adapter.view_roster.ViewRosterController;
+import interface_adapter.view_roster.ViewRosterPresenter;
+import interface_adapter.view_roster.ViewRosterViewModel;
 import interface_adapter.view_schedule.ViewScheduleController;
 import interface_adapter.view_schedule.ViewSchedulePresenter;
 import interface_adapter.view_schedule.ViewScheduleViewModel;
@@ -109,10 +121,13 @@ import interface_adapter.view_stats.ViewStatsController;
 import interface_adapter.view_stats.ViewStatsPresenter;
 import interface_adapter.view_stats.ViewStatsViewModel;
 import use_case.accounts.DuplicateUsernameException;
+import use_case.add_player.AddPlayerInteractor;
+import use_case.assign_coach.AssignCoachInteractor;
 import use_case.browse_events.BrowseEventsInteractor;
 import use_case.cancel_event.CancelEventInteractor;
 import use_case.change_password.ChangePasswordInteractor;
 import use_case.create_event.CreateEventInteractor;
+import use_case.create_team.CreateTeamInteractor;
 import use_case.database_settings.DatabaseSettingsInteractor;
 import use_case.edit_attendance.EditAttendanceInteractor;
 import use_case.edit_event.EditEventInteractor;
@@ -128,6 +143,7 @@ import use_case.manage_users.ListAccountsInteractor;
 import use_case.manage_users.ReactivateUserInteractor;
 import use_case.post_announcement.PostAnnouncementInteractor;
 import use_case.record_attendance.RecordAttendanceInteractor;
+import use_case.remove_player.RemovePlayerInteractor;
 import use_case.rsvp.RsvpInteractor;
 import use_case.signup.SignupInteractor;
 import use_case.submit_absence_notice.SubmitAbsenceNoticeInteractor;
@@ -136,6 +152,7 @@ import use_case.view_announcements.ViewAnnouncementsInteractor;
 import use_case.view_attendance_history.ViewAttendanceHistoryInteractor;
 import use_case.view_event_details.ViewEventDetailsInteractor;
 import use_case.view_notifications.ViewNotificationsInteractor;
+import use_case.view_roster.ViewRosterInteractor;
 import use_case.view_schedule.ViewScheduleInteractor;
 import use_case.view_stats.ViewStatsInteractor;
 import view.AbsenceNoticesView;
@@ -155,6 +172,7 @@ import view.NotificationsView;
 import view.ParentLinksView;
 import view.RainRiskPanel;
 import view.RecordAttendanceView;
+import view.RosterView;
 import view.RsvpView;
 import view.SignupView;
 import view.ViewManager;
@@ -296,9 +314,6 @@ public class AppBuilder {
         appShell.addPage("Calendar", calendarView);
         eventsListView = new EventsListView();
         appShell.addPage("Events", eventsListView);
-        appShell.addPage("Roster",
-                placeholder("Roster - TODO (manage_teams use case)"),
-                Role.ADMIN, Role.COACH);
 
         viewManager.register(ViewManager.APP, appShell);
         return this;
@@ -376,6 +391,44 @@ public class AppBuilder {
         appShell.addPage("Attendance", new RecordAttendanceView(
                 recordController, recordModel, editController, editModel, session,
                 eventsController, eventModel), Role.COACH);
+        return this;
+    }
+
+    /**
+     * Adds the Roster page with the create team, assign coach, add player,
+     * remove player and view roster use cases. Admins and coaches see the page. Call it after addAppShell().
+     *
+     * @return this builder, so the calls can be chained
+     */
+    public AppBuilder addRosterUseCases() {
+        final CreateTeamViewModel createTeamViewModel = new CreateTeamViewModel();
+        final AssignCoachViewModel assignCoachViewModel = new AssignCoachViewModel();
+        final AddPlayerViewModel addPlayerViewModel = new AddPlayerViewModel();
+        final RemovePlayerViewModel removePlayerViewModel = new RemovePlayerViewModel();
+        final ViewRosterViewModel viewRosterViewModel = new ViewRosterViewModel();
+
+        final CreateTeamController createTeamController = new CreateTeamController(
+                new CreateTeamInteractor(dataAccess, new CreateTeamPresenter(createTeamViewModel)),
+                session);
+        final AssignCoachController assignCoachController = new AssignCoachController(
+                new AssignCoachInteractor(dataAccess, new AssignCoachPresenter(assignCoachViewModel)),
+                session);
+        final AddPlayerController addPlayerController = new AddPlayerController(
+                new AddPlayerInteractor(dataAccess, new AddPlayerPresenter(addPlayerViewModel)),
+                session);
+        final RemovePlayerController removePlayerController = new RemovePlayerController(
+                new RemovePlayerInteractor(dataAccess, new RemovePlayerPresenter(removePlayerViewModel)),
+                session);
+        final ViewRosterController viewRosterController = new ViewRosterController(
+                new ViewRosterInteractor(dataAccess, new ViewRosterPresenter(viewRosterViewModel)),
+                session);
+
+        appShell.addPage("Roster", new RosterView(createTeamController, createTeamViewModel,
+                assignCoachController, assignCoachViewModel,
+                addPlayerController, addPlayerViewModel,
+                removePlayerController, removePlayerViewModel,
+                viewRosterController, viewRosterViewModel, session),
+                Role.ADMIN, Role.COACH);
         return this;
     }
 
@@ -847,13 +900,4 @@ public class AppBuilder {
         }
     }
 
-    /** Temporary page until the matching use case is implemented. */
-    private static JPanel placeholder(String text) {
-        final JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(java.awt.Color.WHITE);
-        final JLabel label = new JLabel(text, SwingConstants.CENTER);
-        label.setForeground(new java.awt.Color(130, 138, 148));
-        panel.add(label, BorderLayout.CENTER);
-        return panel;
-    }
 }

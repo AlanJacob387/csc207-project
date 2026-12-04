@@ -103,6 +103,14 @@ create table if not exists public.event_notifications (
 create unique index if not exists users_username_lower_key
     on public.users (lower("username"));
 
+-- Team IDs work the same way: the Roster page refuses U12 while u12 exists, and
+-- this index stops two admins creating both at the same moment. If creating it
+-- fails, find the clashing rows with
+--   select lower("teamId"), array_agg("teamId") from public.teams
+--   group by 1 having count(*) > 1;
+create unique index if not exists teams_teamid_lower_key
+    on public.teams (lower("teamId"));
+
 -- Helpful indexes for the reads the app actually performs.
 create index if not exists events_team_idx
     on public.events ("teamId", "dateTime");

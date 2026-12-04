@@ -24,13 +24,15 @@ The individual use cases behind each story are catalogued in `Plan.md`.
 
 ## APIs
 
-### Open-Meteo — weather forecast
+### Weather forecasts and address lookup
 
-Event details offers **Check weather** for a city such as `Toronto, Ontario` or a coordinate pair such as `43.66,-79.39`. The Weather page offers **Check rain risk** for upcoming events, then adds measured rain-risk flags to the calendar and events list. Requests run in background workers after these explicit actions. Forecasts cover today through the following 15 days. Rain probability of at least 60% produces a flag, while missing or invalid values produce an unavailable state. City forecasts describe the selected city, so they may differ from conditions at a particular arena.
+Coaches can open **Weather**, enter a street address such as `55 Harbord Street, Toronto, ON`, enter a date from today through the following 15 days, and choose **Check forecast**. The lookup needs no scheduled event. In event details, **Check weather** uses the saved venue address by default. If an older event has a venue name or city, enter its street address for that lookup or save the address through **Edit** to use it for future checks.
+
+**Check rain risk** uses the addresses of upcoming events and adds flags to Calendar and Events when the forecast precipitation probability is at least 60%. An unresolved address or a missing forecast produces an unavailable result. Requests run in background workers after these explicit actions.
 
 The gateway reuses forecasts for 15 minutes and can show clearly labelled stale data up to 24 hours old after a request fails. The cache lasts for the current application process. Opening an event only loads its metadata until **Check weather** is pressed.
 
-Java API calls succeeded on October 29 and November 23, 2026. The November 23 live test returned Toronto's daily high of 10.0 °C and rain probability of 20%. The actual event-weather panel also resolved Toronto, Ontario, Canada for a November 24 event and displayed a high of 2.7 °C and rain probability of 1%. To repeat a live check, run `./gradlew test -Pnetwork`. The normal test suite excludes network-tagged tests. The educational, noncommercial app uses the public service without an API key or a paid service configuration. Weather data is attributed to Open-Meteo under CC BY 4.0. [Forecast documentation](https://open-meteo.com/en/docs), [geocoding documentation](https://open-meteo.com/en/docs/geocoding-api), [terms and attribution](https://open-meteo.com/en/terms).
+Photon resolves the street address using OpenStreetMap data. Open-Meteo receives the resolved coordinates and returns the forecast. The educational app uses public endpoints with no API key. The normal test suite uses local fixtures for provider responses and excludes network-tagged tests. [Photon API and usage terms](https://photon.komoot.io/), [OpenStreetMap attribution](https://www.openstreetmap.org/copyright), [Open-Meteo forecast documentation](https://open-meteo.com/en/docs), [Open-Meteo terms and attribution](https://open-meteo.com/en/terms).
 
 ### Supabase (Postgres + REST) — the shared database (in use)
 - **Documentation:** https://supabase.com/docs/guides/api
@@ -39,7 +41,6 @@ Java API calls succeeded on October 29 and November 23, 2026. The November 23 li
 
 ### Ideas we have not called yet
 - **TheSportsDB** — https://www.thesportsdb.com/free_sports_api — link a team to a real pro team and import names or photos (free test key).
-- **Nominatim (OpenStreetMap)** — https://nominatim.org/release-docs/latest/api/Overview/ — turn a typed venue address into coordinates.
 - **Nager.Date** — https://date.nager.at/swagger/index.html — warn when a practice lands on a holiday or long weekend.
 - **API-Ninjas (Exercises)** — https://api-ninjas.com/api/exercises — drill suggestions for practice plans (free key in a header).
 
@@ -66,7 +67,7 @@ The L5 features below are implemented on `daniel/l5-completion` and await teamma
 | Event notifications | Daniel (L5) | Created, changed, and cancelled event history persists with the event transaction and is filtered to authorized teams |
 | Parent absence notices | Daniel (L5) | Linked parents submit or update a reason for an upcoming event. Coaches read notices for their teams |
 | Parent links | Aarav's L4 dependency, implemented here for the requested parent features | Admins link and unlink existing parent/player accounts. Links also authorize parent calendar, announcement, and notification reads |
-| Weather | Daniel (L5) | On-demand event forecasts, cache/error states, and upcoming-event rain flags |
+| Weather | Daniel (L5) | Address and date forecasts for coaches, event forecasts, and upcoming-event rain flags |
 | Attendance, RSVP, history, stats | Aidan (L2) | Work remains on a separate branch under review |
 | Roster management | Aarav (L4) | Admins create teams, assign active coaches, and add or remove active players on the **Roster** page. Coaches see the teams they coach |
 

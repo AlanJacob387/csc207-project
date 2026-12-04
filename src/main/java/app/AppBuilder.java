@@ -39,6 +39,8 @@ import interface_adapter.view_absence_notices.ViewAbsenceNoticesViewModel;
 import interface_adapter.link_parent_to_player.LinkParentToPlayerController;
 import interface_adapter.link_parent_to_player.LinkParentToPlayerPresenter;
 import interface_adapter.link_parent_to_player.LinkParentToPlayerViewModel;
+import interface_adapter.view_address_weather.ViewAddressWeatherController;
+import interface_adapter.view_address_weather.ViewAddressWeatherViewModel;
 import interface_adapter.view_event_weather.ViewEventWeatherController;
 import interface_adapter.view_event_weather.ViewEventWeatherViewModel;
 import interface_adapter.flag_rain_risk.FlagRainRiskController;
@@ -153,6 +155,8 @@ import view.AbsenceNoticesView;
 import view.ParentLinksView;
 import view.EventWeatherPanel;
 import view.RainRiskPanel;
+import view.WeatherView;
+import use_case.view_event_weather.EventWeatherGateway;
 
 /**
  * Builds the whole application through a chain of add... methods, so Main
@@ -398,9 +402,15 @@ public class AppBuilder {
         return this;
     }
 
-    /** Connects forecasts to event details and rain-risk labels to the calendar and list. */
+    /** Connects the Weather page, event forecasts, and rain-risk labels. */
     public AppBuilder addWeatherUseCases() {
-        final OpenMeteoWeatherGateway gateway = new OpenMeteoWeatherGateway();
+        return addWeatherUseCases(new OpenMeteoWeatherGateway());
+    }
+
+    AppBuilder addWeatherUseCases(EventWeatherGateway gateway) {
+        final ViewAddressWeatherViewModel addressModel = new ViewAddressWeatherViewModel();
+        final ViewAddressWeatherController addressController = new ViewAddressWeatherController(
+                dataAccess::get, gateway, addressModel, session);
         final ViewEventWeatherViewModel eventModel = new ViewEventWeatherViewModel();
         final EventWeatherPanel weather = new EventWeatherPanel(
                 new ViewEventWeatherController(dataAccess, gateway, eventModel, session), eventModel, session);
@@ -419,7 +429,7 @@ public class AppBuilder {
                 risks.clear();
             }
         });
-        appShell.addPage("Weather", risks);
+        appShell.addPage("Weather", new WeatherView(addressController, addressModel, risks, session));
         return this;
     }
 

@@ -49,13 +49,13 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
     private static final DateTimeFormatter FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    private static final Color INK = new Color(28, 32, 38);
-    private static final Color INK_MUTED = new Color(130, 138, 148);
-    private static final Color ERROR = new Color(217, 48, 37);
-    private static final Color SUCCESS = new Color(22, 101, 52);
-    private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 20);
-    private static final Font FONT_LABEL = new Font("Segoe UI", Font.BOLD, 12);
-    private static final Font FONT_VALUE = new Font("Segoe UI", Font.PLAIN, 13);
+    private static final Color INK = UiStyle.INK;
+    private static final Color INK_MUTED = UiStyle.MUTED;
+    private static final Color ERROR = UiStyle.DANGER;
+    private static final Color SUCCESS = UiStyle.SUCCESS;
+    private static final Font FONT_TITLE = UiStyle.font(Font.BOLD, 24);
+    private static final Font FONT_LABEL = UiStyle.font(Font.BOLD, 13);
+    private static final Font FONT_VALUE = UiStyle.font(Font.PLAIN, 14);
 
     private static final String READ_CARD = "read";
     private static final String EDIT_CARD = "edit";
@@ -77,18 +77,18 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
     private final JLabel opponentValue = valueLabel();
     private final JLabel statusLabel = new JLabel(" ");
 
-    private final JTextField dateTimeField = new JTextField(16);
-    private final JTextField locationField = new JTextField(16);
-    private final JTextField opponentField = new JTextField(16);
+    private final JTextField dateTimeField = UiStyle.field(new JTextField(16));
+    private final JTextField locationField = UiStyle.field(new JTextField(16));
+    private final JTextField opponentField = UiStyle.field(new JTextField(16));
 
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
     private final JPanel readContent = new JPanel(new BorderLayout(0, 14));
     private EventWeatherPanel weatherPanel;
-    private final JButton editButton = new JButton("Edit");
-    private final JButton cancelEventButton = new JButton("Cancel event");
-    private final JButton saveButton = new JButton("Save");
-    private final JButton discardButton = new JButton("Discard");
+    private final JButton editButton = UiStyle.secondaryButton("Edit");
+    private final JButton cancelEventButton = UiStyle.outlinedButton("Cancel event", UiStyle.DANGER_BORDER, UiStyle.DANGER);
+    private final JButton saveButton = UiStyle.primaryButton("Save");
+    private final JButton discardButton = UiStyle.secondaryButton("Discard");
 
     private JDialog dialog;
     private Runnable onClose = () -> { };
@@ -143,7 +143,10 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
         opponentField.setName("eventEditOpponent");
         form.add(captionLabel("Date/time (yyyy-MM-dd HH:mm)"));
         form.add(dateTimeField);
-        form.add(captionLabel("Location"));
+        final JLabel locationCaption = captionLabel("Venue street address");
+        locationCaption.setLabelFor(locationField);
+        form.add(locationCaption);
+        locationField.setToolTipText("Enter the street number, street name, and city for weather forecasts.");
         form.add(locationField);
         form.add(captionLabel("Opponent (games only)"));
         form.add(opponentField);
@@ -168,7 +171,7 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
         cancelEventButton.addActionListener(e -> onCancelEvent());
         saveButton.addActionListener(e -> onSave());
         discardButton.addActionListener(e -> stopEditing());
-        final JButton closeButton = new JButton("Close");
+        final JButton closeButton = UiStyle.secondaryButton("Close");
         closeButton.addActionListener(e -> close());
         buttons.add(editButton);
         buttons.add(cancelEventButton);

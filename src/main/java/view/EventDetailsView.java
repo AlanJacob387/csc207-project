@@ -134,7 +134,8 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
         form.add(UiStyle.label("Written as yyyy-MM-dd HH:mm, for example 2026-11-01 18:00.",
                 Font.PLAIN, 12, UiStyle.MUTED));
         form.add(UiStyle.gap(14));
-        form.add(UiStyle.fieldBlock("Location", locationField));
+        form.add(UiStyle.fieldBlock("Venue street address", locationField));
+        locationField.setToolTipText("Enter the street number, street name, and city for weather forecasts.");
         form.add(UiStyle.gap(14));
         form.add(UiStyle.fieldBlock("Opponent", opponentField));
         form.add(UiStyle.gap(6));

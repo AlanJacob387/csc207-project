@@ -1,18 +1,13 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.time.format.DateTimeFormatter;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 import entity.Role;
@@ -26,9 +21,6 @@ import use_case.view_announcements.ViewAnnouncementsOutputData.TeamData;
 
 /** Shows team posts and a composer for the selected team's authorized coach. */
 public class AnnouncementsView extends JPanel {
-    private static final Color INK = new Color(25, 40, 65);
-    private static final Color MUTED = new Color(90, 98, 110);
-    private static final Color ERROR = new Color(180, 30, 30);
     private static final DateTimeFormatter POST_TIME = DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a");
 
     private final PostAnnouncementController postController;
@@ -37,13 +29,13 @@ public class AnnouncementsView extends JPanel {
     private final ViewAnnouncementsViewModel viewModel;
     private final Session session;
     private final JComboBox<TeamOption> teams = new JComboBox<>();
-    private final JButton refreshButton = new JButton("Refresh");
+    private final JButton refreshButton = UiStyle.secondaryButton("Refresh");
     private final JTextArea posts = new JTextArea();
-    private final JPanel composer = new JPanel(new BorderLayout(0, 8));
+    private final JPanel composer = CommunicationPageStyle.card();
     private final JTextArea message = new JTextArea(4, 40);
-    private final JButton postButton = new JButton("Post announcement");
-    private final JLabel readFeedback = new JLabel(" ");
-    private final JLabel postFeedback = new JLabel(" ");
+    private final JButton postButton = UiStyle.primaryButton("Post announcement");
+    private final JLabel readFeedback = CommunicationPageStyle.feedback();
+    private final JLabel postFeedback = CommunicationPageStyle.feedback();
     private boolean updatingTeams;
 
     /** Connects the page to the posting and reading slices and session changes. */
@@ -57,24 +49,10 @@ public class AnnouncementsView extends JPanel {
         this.viewController = viewController;
         this.viewModel = viewModel;
         this.session = session;
-        setLayout(new BorderLayout(0, 18));
-        setBackground(Color.WHITE);
-        setBorder(BorderFactory.createEmptyBorder(28, 36, 28, 36));
-        add(buildHeader(), BorderLayout.NORTH);
-
-        posts.setName("announcementFeed");
-        posts.getAccessibleContext().setAccessibleName("Team announcements");
-        posts.setEditable(false);
-        posts.setLineWrap(true);
-        posts.setWrapStyleWord(true);
-        posts.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-        posts.setBorder(BorderFactory.createEmptyBorder(16, 0, 16, 0));
-        posts.setBackground(Color.WHITE);
-        final JScrollPane scroll = new JScrollPane(posts);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        add(scroll, BorderLayout.CENTER);
-        add(buildComposer(), BorderLayout.SOUTH);
+        final JPanel content = ScrollablePage.addTo(this, 16);
+        content.add(buildHeader(), BorderLayout.NORTH);
+        content.add(CommunicationPageStyle.feed(posts, "announcementFeed", "Team announcements"), BorderLayout.CENTER);
+        content.add(buildComposer(), BorderLayout.SOUTH);
 
         viewModel.addPropertyChangeListener(event -> renderAnnouncements());
         postViewModel.addPropertyChangeListener(event -> renderPostResult());
@@ -83,48 +61,24 @@ public class AnnouncementsView extends JPanel {
     }
 
     private JPanel buildHeader() {
-        final JPanel header = new JPanel(new BorderLayout(0, 12));
-        header.setOpaque(false);
-        final JLabel title = new JLabel("Announcements");
-        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 26));
-        title.setForeground(INK);
-        header.add(title, BorderLayout.NORTH);
-
-        final JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        controls.setOpaque(false);
-        final JLabel teamLabel = new JLabel("Team");
-        teamLabel.setLabelFor(teams);
         teams.setName("announcementTeam");
         teams.getAccessibleContext().setAccessibleName("Announcement team");
-        teams.setPreferredSize(new Dimension(260, 30));
+        UiStyle.dropDown(teams, 260, 36);
+        teams.setFont(UiStyle.font(Font.PLAIN, 14));
         teams.addActionListener(event -> selectTeam());
         refreshButton.addActionListener(event -> viewController.execute(selectedTeamId()));
-        controls.add(teamLabel);
-        controls.add(teams);
-        controls.add(refreshButton);
-        header.add(controls, BorderLayout.CENTER);
-        readFeedback.setForeground(ERROR);
-        readFeedback.putClientProperty("html.disable", true);
-        header.add(readFeedback, BorderLayout.SOUTH);
-        return header;
+        return CommunicationPageStyle.header("Announcements", refreshButton,
+                UiStyle.fieldBlock("Team", teams), readFeedback);
     }
 
     private JPanel buildComposer() {
-        composer.setOpaque(false);
-        final JLabel label = new JLabel("Post an announcement");
-        label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+        message.setName("announcementMessage");
+        final JLabel label = UiStyle.label("Post an announcement", Font.BOLD, 16, UiStyle.INK);
         label.setLabelFor(message);
         composer.add(label, BorderLayout.NORTH);
-        message.setName("announcementMessage");
-        message.setLineWrap(true);
-        message.setWrapStyleWord(true);
-        message.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-        message.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        composer.add(new JScrollPane(message), BorderLayout.CENTER);
-        final JPanel actions = new JPanel(new BorderLayout(12, 0));
-        actions.setOpaque(false);
+        composer.add(CommunicationPageStyle.textScroll(message), BorderLayout.CENTER);
+        final JPanel actions = UiStyle.clear(new BorderLayout(UiStyle.px(12), 0));
         postButton.addActionListener(event -> postController.execute(selectedTeamId(), message.getText()));
-        postFeedback.putClientProperty("html.disable", true);
         actions.add(postFeedback, BorderLayout.CENTER);
         actions.add(postButton, BorderLayout.EAST);
         composer.add(actions, BorderLayout.SOUTH);
@@ -173,15 +127,15 @@ public class AnnouncementsView extends JPanel {
         final boolean canPost = session.isLoggedIn() && viewModel.canPost();
         composer.setVisible(canPost);
         postButton.setEnabled(canPost);
-        readFeedback.setText(viewModel.getErrorMessage().isEmpty() ? " " : viewModel.getErrorMessage());
+        CommunicationPageStyle.showFeedback(readFeedback, viewModel.getErrorMessage(), UiStyle.DANGER);
 
         final StringBuilder feed = new StringBuilder();
         if (viewModel.getErrorMessage().isEmpty() && viewModel.getAnnouncements().isEmpty()) {
             feed.append(emptyMessage());
-            posts.setForeground(MUTED);
+            posts.setForeground(UiStyle.MUTED);
         }
         else {
-            posts.setForeground(INK);
+            posts.setForeground(UiStyle.INK);
             for (AnnouncementData announcement : viewModel.getAnnouncements()) {
                 feed.append(announcement.getAuthorUsername()).append("  ·  ")
                         .append(announcement.getCreatedAt().format(POST_TIME)).append('\n')
@@ -210,13 +164,10 @@ public class AnnouncementsView extends JPanel {
         if (!postViewModel.getSuccessMessage().isEmpty()) {
             message.setText("");
             viewController.execute(postViewModel.getPostedTeamId());
-            postFeedback.setForeground(new Color(22, 101, 52));
-            postFeedback.setText(postViewModel.getSuccessMessage());
+            CommunicationPageStyle.showFeedback(postFeedback, postViewModel.getSuccessMessage(), UiStyle.SUCCESS);
         }
         else {
-            postFeedback.setForeground(ERROR);
-            postFeedback.setText(postViewModel.getErrorMessage().isEmpty()
-                    ? " " : postViewModel.getErrorMessage());
+            CommunicationPageStyle.showFeedback(postFeedback, postViewModel.getErrorMessage(), UiStyle.DANGER);
         }
     }
 

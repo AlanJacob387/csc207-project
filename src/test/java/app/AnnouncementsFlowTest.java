@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -15,6 +16,7 @@ import java.util.List;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
@@ -220,6 +222,24 @@ class AnnouncementsFlowTest {
                 assertTrue(lastLine.getMaxY() <= content.getHeight(),
                         "The final line must fit in the scrollable content at width " + width);
             }
+        });
+    }
+
+    @Test
+    void aCoachCanReachThePostButtonWhenThePageIsShort() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            session.setCurrentUser(new User("coach1", "pw", "Coach One", Role.COACH));
+            view.setSize(650, 240);
+            layoutTree(view);
+            layoutTree(view);
+
+            final JScrollPane pageScroll = (JScrollPane) view.getComponent(0);
+            final JButton post = button("Post announcement");
+            final Rectangle buttonBounds = SwingUtilities.convertRectangle(
+                    post.getParent(), post.getBounds(), pageScroll.getViewport().getView());
+            assertTrue(pageScroll.getVerticalScrollBar().isVisible());
+            pageScroll.getVerticalScrollBar().setValue(pageScroll.getVerticalScrollBar().getMaximum());
+            assertTrue(pageScroll.getViewport().getViewRect().contains(buttonBounds));
         });
     }
 

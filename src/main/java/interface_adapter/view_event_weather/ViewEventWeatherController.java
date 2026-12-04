@@ -35,9 +35,9 @@ public class ViewEventWeatherController {
         start(eventId, null, false);
     }
 
-    /** An explicit user action checks a city, region, or coordinate pair. */
-    public void execute(String eventId, String query) {
-        start(eventId, query, true);
+    /** An explicit user action checks the venue's street address. */
+    public void execute(String eventId, String address) {
+        start(eventId, address, true);
     }
 
     /** Cancels outstanding work and removes the previous request state. */
@@ -49,7 +49,7 @@ public class ViewEventWeatherController {
         model.clear();
     }
 
-    private void start(String eventId, String query, boolean fetch) {
+    private void start(String eventId, String address, boolean fetch) {
         final long requestRevision = ++revision;
         if (worker != null) {
             worker.cancel(true);
@@ -61,7 +61,7 @@ public class ViewEventWeatherController {
             protected Result doInBackground() {
                 final Result result = new Result();
                 new ViewEventWeatherInteractor(data, result, gateway).execute(
-                        new ViewEventWeatherInputData(username, eventId, query, fetch));
+                        new ViewEventWeatherInputData(username, eventId, address, fetch));
                 return result;
             }
             @Override

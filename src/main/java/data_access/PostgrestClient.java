@@ -2,6 +2,7 @@ package data_access;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.DateTimeException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
@@ -36,6 +37,9 @@ final class PostgrestClient {
 
     /** PostgREST's answer for a duplicate key on a strict insert. */
     private static final int CONFLICT = 409;
+
+    /** PostgREST's answer for a function the database does not have. */
+    private static final int NOT_FOUND = 404;
 
     /** How much of an answer a message shows. */
     private static final int BODY_PREVIEW = 240;
@@ -257,12 +261,48 @@ final class PostgrestClient {
     }
 
     /**
+     * Calls a database function defined in db/schema.sql.
+     *
+     * PostgREST runs each request in one transaction, so every write a function
+     * makes is kept or undone together. That is how two rows that must not be
+     * split are written in one request.
+     *
+     * @param function the function name
+     * @param args     the named arguments
+     * @param what     what the call is, for a message
+     * @throws IllegalStateException when the database refuses the call, or does
+     *                               not have the function because the schema has
+     *                               not been run again since it was added
+     */
+    void rpc(String function, JSONObject args, String what) {
+        final HttpUrl url = HttpUrl.get(projectUrl + REST_PATH + "/rpc/" + function);
+        try (Response response = client.newCall(request(url)
+                .post(RequestBody.create(args.toString(), JSON))
+                .build()).execute()) {
+            final String text = bodyOf(response);
+            if (response.code() == NOT_FOUND) {
+                throw new IllegalStateException("The database has no " + function
+                        + " function. Run db/schema.sql again in the Supabase SQL Editor.");
+            }
+            if (!response.isSuccessful()) {
+                throw new IllegalStateException(describe(response, text, what));
+            }
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException("Could not reach the database: " + ex.getMessage(), ex);
+        }
+    }
+
+    /**
      * Maps one row, naming the record when a stored value cannot be rebuilt.
      *
-     * Without this a row holding an unknown role or status would throw the
-     * parser's exception out of the use case. The file store sets such a file
-     * aside and starts empty; here the read stops with a message, because
-     * skipping the row would quietly hide an account from the administrator page.
+     * Without this a row holding an unknown role or status, or a date that is
+     * not written as 2026-11-01T18:00, would throw the parser's exception out of
+     * the use case, which only handles IllegalStateException and
+     * UncheckedIOException. The date columns are text, so the database itself
+     * accepts any value there. The file store sets such a file aside and starts
+     * empty; here the read stops with a message, because skipping the row would
+     * quietly hide an account from the administrator page.
      *
      * @param rows   the rows read from the table
      * @param index  the row to map
@@ -274,7 +314,7 @@ final class PostgrestClient {
         try {
             return mapper.apply(rows.getJSONObject(index));
         }
-        catch (JSONException | IllegalArgumentException ex) {
+        catch (JSONException | IllegalArgumentException | DateTimeException ex) {
             throw new IllegalStateException("The database holds " + what
                     + " that cannot be read: " + ex.getMessage(), ex);
         }

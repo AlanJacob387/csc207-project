@@ -1,6 +1,5 @@
 package data_access;
 
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,6 +60,9 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
     private static final String PARENT_LINKS = "parent_links";
     private static final String ABSENCE_NOTICES = "absence_notices";
     private static final String EVENT_NOTIFICATIONS = "event_notifications";
+
+    /** The function in db/schema.sql that writes an event and its notification together. */
+    private static final String SAVE_EVENT_WITH_NOTIFICATION = "save_event_with_notification";
 
     private final String projectUrl;
     private final PostgrestClient client;
@@ -251,11 +253,15 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
 
     /**
      * Saves an event and, when its schedule changed, records the change for the
-     * notifications feed, the way the local file does in one write.
+     * notifications feed, as one write, the way the local file does.
      *
-     * Two requests cannot be one transaction through the REST API: the event is
-     * written first, and if recording the notification then fails the event stays
-     * saved and the caller is told the feed missed it.
+     * Two separate REST requests cannot share a transaction, so a failed
+     * notification insert after a successful upsert would leave the change saved
+     * and the feed missing it for good: saving again finds nothing changed. The
+     * event and its notification therefore go to the save_event_with_notification
+     * function in db/schema.sql in one request, and the database keeps both or
+     * neither. The previous event and the team are still read first, in their own
+     * requests, to decide what changed.
      */
     @Override
     public void saveEvent(Event event) {
@@ -263,16 +269,11 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
         final Team team = getTeam(event.getTeamId());
         final EventNotification notification = EventChangeNotifications.between(previous, event,
                 team == null ? event.getTeamId() : team.getName());
-        client.upsert(EVENTS, "eventId", EntityJsonMapper.toJson(event));
+        final JSONObject args = new JSONObject().put("event_row", EntityJsonMapper.toJson(event));
         if (notification != null) {
-            try {
-                client.insert(EVENT_NOTIFICATIONS, EntityJsonMapper.toJson(notification), "the notification insert");
-            }
-            catch (IllegalStateException | UncheckedIOException ex) {
-                throw new IllegalStateException("The event was saved, but its notification could not be"
-                        + " recorded: " + ex.getMessage(), ex);
-            }
+            args.put("notification_row", EntityJsonMapper.toJson(notification));
         }
+        client.rpc(SAVE_EVENT_WITH_NOTIFICATION, args, "the event save");
     }
 
     @Override

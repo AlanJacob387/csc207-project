@@ -23,7 +23,7 @@ import use_case.current_user.CurrentUserInterface;
  */
 public class ExportScheduleInteractor implements ExportScheduleInputBoundary {
 
-    private static final String MULTI_TEAM_NAME = "Team Sports Schedule";
+    private static final String MULTI_TEAM_NAME = "TEAM Schedule";
 
     private final ExportScheduleDataAccessInterface dataAccess;
     private final ScheduleFileWriter fileWriter;

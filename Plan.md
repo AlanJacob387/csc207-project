@@ -1,6 +1,6 @@
 # Plan
 
-**Project:** Team Sports — a desktop platform that keeps a sports team's schedule, attendance, stats and team info in one place (see README).
+**Project:** TEAM (Team Events and Athlete Management) — a desktop platform that keeps a sports team's schedule, attendance, stats and team info in one place (see README).
 **Horizon:** one month — Sprint 1 starts Thu 2026-10-29, final delivery Sun 2026-11-29.
 **Team size:** 5 people - Alan (L1), Aidan (L2), Andy (L3), Aarav (L4) and Daniel L5. Lane labels L1-L5 are used throughout.
 
@@ -253,7 +253,7 @@ These feed the existing tasks: 1.7 (skeleton), 3.8 (sequence diagrams, one per l
 | D3 | Parent↔child link | invite code, admin-assigned, or parent enters the player's username | L4 |
 | D4 | Children per parent | one child vs many | L4 |
 | D5 | Roles per user | one role (`User.role`, current) vs multi-role | L3 |
-| D6 | Persistence | **Revised 2026-11-23:** a hosted **Supabase Postgres** database, reached over its REST API (PostgREST), holds accounts, teams, events, attendance and announcements, so data is shared between devices instead of living on one laptop. The local JSON file stays as the offline default when no project is configured, and a new in-app **Database settings** page stores the URL and publishable key per user (`%USERPROFILE%\.team-sports\database.properties`), so nobody needs a terminal and no key enters git. The 2025F course API remains retired. Schema: `db/schema.sql`; setup: `db/README.md` | L3 |
+| D6 | Persistence | **Revised 2026-11-23:** a hosted **Supabase Postgres** database, reached over its REST API (PostgREST), holds accounts, teams, events, attendance and announcements, so data is shared between devices instead of living on one laptop. The local JSON file stays as the offline default when no project is configured, and a new in-app **Database settings** page stores the URL and publishable key per user (`%USERPROFILE%\.team\database.properties`), so nobody needs a terminal and no key enters git. The 2025F course API remains retired. Schema: `db/schema.sql`; setup: `db/README.md` | L3 |
 | D7 | External API | **Decided 2026-10-29:** Open-Meteo - called successfully from Java and documented in the README. The other ideas stay in the README list | L1 |
 
 ## Unclaimed backlog (pull when a lane finishes early)

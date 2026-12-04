@@ -4,7 +4,7 @@ How the project is built. Diagrams marked **owed** are the deliverables named in
 
 ## 1. What the app is
 
-Team Sports is a desktop application (Java 17 + Swing) that keeps a sports team schedule, attendance, stats and team information in one place. Four roles share one interface, and each role sees only the pages it may use.
+TEAM (Team Events and Athlete Management) is a desktop application (Java 17 + Swing) that keeps a sports team schedule, attendance, stats and team information in one place. Four roles share one interface, and each role sees only the pages it may use.
 
 ## 2. Architecture
 
@@ -23,7 +23,7 @@ Clean Architecture, one package per layer:
 
 - **Layer and package diagram** - L1 (task 1.7), below
 - **Entity model diagram and CRC cards** - owed by L4
-- **Class diagram for attendance/stats** - owed by L2
+- **Class diagram for attendance/stats** - L2, included below
 
 ### Layer and package diagram (L1)
 
@@ -214,7 +214,7 @@ Each slice is a pair of packages with the same name:
 
 ### AppBuilder wiring notes (L1)
 
-`AppBuilder` creates the shared objects once, as fields: one `AppDataStore` called `dataAccess`, the `ViewManagerModel`, the `Session`, a `UserFactory` and the `ViewManager`. The no-argument constructor chooses the store once, at startup. `DatabaseConfig.resolve()` looks for a project URL and key in three places, in order: environment variables, then system properties, then the settings file the Database settings page saves. The first source that holds both values wins. If one is found, the builder creates a `SupabaseAppDataAccessObject`. Otherwise it creates a `FileAppDataAccessObject` on the path in the `teamsports.data` system property, defaulting to `data/app-data.json`. An invalid value in the first source that has both (a URL that is not `https://`, or a secret key instead of the publishable one) makes `resolve()` throw, and so does a settings file that cannot be read. `AppBuilder` catches that and treats it as no settings, so the app starts on the local file even if a later source would have been valid. A second public constructor, `AppBuilder(AppDataStore)`, takes the store directly, so application-level tests and the demo can use isolated data.
+`AppBuilder` creates the shared objects once, as fields: one `AppDataStore` called `dataAccess`, the `ViewManagerModel`, the `Session`, a `UserFactory` and the `ViewManager`. The no-argument constructor chooses the store once, at startup. `DatabaseConfig.resolve()` looks for a project URL and key in three places, in order: environment variables, then system properties, then the settings file the Database settings page saves. The first source that holds both values wins. If one is found, the builder creates a `SupabaseAppDataAccessObject`. Otherwise it creates a `FileAppDataAccessObject` on the path in the `team.data` system property (or `teamsports.data`, its name before the rename to TEAM), defaulting to `data/app-data.json`. An invalid value in the first source that has both (a URL that is not `https://`, or a secret key instead of the publishable one) makes `resolve()` throw, and so does a settings file that cannot be read. `AppBuilder` catches that and treats it as no settings, so the app starts on the local file even if a later source would have been valid. A second public constructor, `AppBuilder(AppDataStore)`, takes the store directly, so application-level tests and the demo can use isolated data.
 
 What happens with a bad local file depends on the failure. If the file cannot be read at all, the store's constructor throws an `UncheckedIOException` that nothing catches, so startup stops and no window opens. If it can be read but not loaded (malformed JSON, an unknown value, a bad date, a duplicate record), the store tries to move it aside under a new name, starts empty either way, and adds a note to the store description, which the sign-in page shows, saying where the old file went or that it could not be kept. The empty store is then filled by `DemoDataSeeder`, as below.
 
@@ -222,7 +222,7 @@ Both constructors then seed demo data without replacing anything. An empty local
 
 `Main.configure(builder)` calls a chain of `add...` methods. `main()` then calls `build()`, which wraps the content in the window. `buildContent()` returns the same content without a window, for offscreen flow checks.
 
-**Where views are built.** Four methods only build views and wire no use case: `addLoginView()`, `addSignupView()`, `addChangePasswordView()` and `addAppShell()`. `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, plus a placeholder panel for My Stats, and tells the shell to re-filter its sidebar whenever the session changes. `addDatabaseSettingsView()` builds its page and also wires the `database_settings` use case in the same method. The other pages are built inside use case methods:
+**Where views are built.** Four methods only build views and wire no use case: `addLoginView()`, `addSignupView()`, `addChangePasswordView()` and `addAppShell()`. `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, and tells the shell to re-filter its sidebar whenever the session changes. `addDatabaseSettingsView()` builds its page and also wires the `database_settings` use case in the same method. The other pages are built inside use case methods:
 
 - `addCreateEventUseCase()` builds `CreateEventView`, because that view takes its controller in its constructor.
 - `addViewEventDetailsUseCase()` builds the `EventDetailsView` panel. The panel is built once. Each call to `open()` creates a new modal `JDialog` around it and disposes that dialog when it closes.
@@ -231,7 +231,7 @@ Both constructors then seed demo data without replacing anything. An empty local
 - `addNotificationUseCase()` builds `NotificationsView` and has it reset whenever the session changes.
 - `addAbsenceNoticeUseCases()` wires `submit_absence_notice` and `view_absence_notices` and builds the `AbsenceNoticesView` they share.
 - `addParentLinksUseCase()` builds `ParentLinksView`.
-- `addWeatherUseCases()` builds the `EventWeatherPanel` and puts it inside the existing event details panel, and builds the `RainRiskPanel` as the Weather page. Both share one `OpenMeteoWeatherGateway`.
+- `addWeatherUseCases()` builds the `EventWeatherPanel` inside event details and the `WeatherView` containing the address forecast and `RainRiskPanel`. The controllers share a weather gateway.
 - `addRosterUseCases()` builds `RosterView`, because that view takes its five controllers in its constructor.
 
 **How the L1 slices are assembled.** `addEditEventUseCase()` is a typical example. It creates the `EditEventViewModel`, a presenter that writes to that view model, an `EditEventInteractor` built from the shared `dataAccess`, the presenter and the `session`, and a controller around the interactor. Then it hands the controller and view model to a view that already exists (`eventDetailsView.setEditEventController(...)`). All seven L1 methods build view model, presenter, interactor and controller in that order. Each interactor receives the shared `AppDataStore`, but its constructor only accepts that slice's interface, so it can only call what that interface declares. `session` is passed as a `CurrentUserInterface` in the same way. `addExportScheduleUseCase()` also passes a `new FileScheduleWriter()` as the second gateway.
@@ -246,7 +246,7 @@ Both constructors then seed demo data without replacing anything. An empty local
 - **`addManageUsersUseCase()`:** five interactors share one presenter and one view model. Each gets `dataAccess`, the presenter and `session`, and the create interactor also gets the `userFactory`.
 - **`addAnnouncementUseCases()` and `addRosterUseCases()`:** pass the concrete `Session` to the controllers rather than the port to the interactors. The controllers read the username and put it in the input data. None of those interactors receives a session.
 - **`addNotificationUseCase()`, `addAbsenceNoticeUseCases()`, `addParentLinksUseCase()`:** follow the L1 pattern, passing `dataAccess`, the presenter and `session` to each interactor.
-- **`addWeatherUseCases()`:** builds no interactor or presenter itself. Each of the two controllers receives `dataAccess`, the shared gateway, its view model and `session`. For each request it runs a new interactor on a `SwingWorker`, with its own private `Result` class as the output boundary, and creates the presenter afterwards in `done()` on the Swing thread. The method also connects the weather slices to L1 pages: rain-risk results are pushed to `calendarView.setRainRiskFlags(...)` and `eventsListView.setRainRiskFlags(...)`, and the flags are cleared when an event is edited or cancelled (`eventDetailsView.setOnEventChanged(...)`) and when `createEventViewModel` reports a successful create.
+- **`addWeatherUseCases()`:** builds no interactor or presenter itself. The event and rain-risk controllers receive `dataAccess`, the shared gateway, their view models and `session`; the address forecast controller receives `dataAccess::get`, the gateway, its view model and `session`. For each request it runs a new interactor on a `SwingWorker`, with its own private `Result` class as the output boundary, and creates the presenter afterwards in `done()` on the Swing thread. The method also connects the weather slices to L1 pages: rain-risk results are pushed to `calendarView.setRainRiskFlags(...)` and `eventsListView.setRainRiskFlags(...)`, and the flags are cleared when an event is edited or cancelled (`eventDetailsView.setOnEventChanged(...)`) and when `createEventViewModel` reports a successful create.
 
 **Why the L1 slices each get their own method.** Each L1 method holds everything needed to build one slice, so the slice can be read, changed or removed in one place, and `Main` reads as a list of what the app has. Adding a feature means adding a method and a line in `Main` rather than editing a long shared block, which keeps merge conflicts between lanes small. The announcements, absence-notice, manage-users, roster and weather methods show the alternative: several slices and a view built together.
 
@@ -269,13 +269,9 @@ Both constructors then seed demo data without replacing anything. An empty local
     - `eventDetailsView` in `addBrowseEventsUseCase()`, read only when a row is clicked.
     - `calendarView` and `eventsListView` in `addWeatherUseCases()`, read only when rain-risk results arrive. Both are set by `addAppShell()`, which has to run first anyway for `appShell`.
 - **Weather follows create and details.** `addWeatherUseCases()` puts its panel into `eventDetailsView` and listens to `createEventViewModel` straight away, so it must run after `addViewEventDetailsUseCase()` and `addCreateEventUseCase()` as well as `addAppShell()`. It does not depend on `addBrowseEventsUseCase()`: it only needs the `eventsListView` field, which `addAppShell()` sets. `Main` calls it near the end, after all of these.
-- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. A page added with no roles is visible to every role. `addAppShell()` adds the first three, so those always lead. With `Main`'s current call order the pages are Calendar, Events, My Stats (player), New Event (coach), Manage Users (admin), Account, Announcements, Notifications, Absence notices (parent and coach), Parent links (admin), Weather, Roster (admin and coach). So each role sees:
-  - Coach: Calendar, Events, New Event, Account, Announcements, Notifications, Absence notices, Weather, Roster
-  - Player: Calendar, Events, My Stats, Account, Announcements, Notifications, Weather
-  - Parent: Calendar, Events, Account, Announcements, Notifications, Absence notices, Weather
-  - Admin: Calendar, Events, Manage Users, Account, Announcements, Notifications, Parent links, Weather, Roster
+- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar follows `Main`'s builder call order and `applyRole()` hides pages unavailable to the signed-in role. `addAppShell()` adds Calendar and Events; subsequent builders register New Event, Manage Users, Account, Announcements, Notifications, Absence notices, Parent links, Weather, Roster, Attendance, RSVP and My Stats. Attendance is coach-only, RSVP is for players and coaches, and My Stats is player-only.
 - **Edit, cancel and browse follow `addViewEventDetailsUseCase()`.** That method creates the one `EventDetailsView` panel and connects it to the calendar. `addEditEventUseCase()` and `addCancelEventUseCase()` call `eventDetailsView.set...Controller(...)` straight away, so they would fail with a `NullPointerException` if the panel did not exist yet. `addBrowseEventsUseCase()` only reads `eventDetailsView` inside its row-click callback, so it would not crash at startup, but the first click would fail if the panel were never created. It is kept after for the same reason, and so `Main` shows the dependency. What the three slices share is the panel and its controllers; the `JDialog` around it is new on every `open()`. The panel's close callback is always `calendarView::refresh`, so closing it reloads the calendar even when it was opened from the Events page. The Events page reloads itself separately once `open()` returns.
-- **Roster is last.** `addRosterUseCases()` runs last in `Main`, so Roster is the last item in the sidebar. Moving it up means moving that call earlier in `Main`.
+- **Roster and L2 order.** `addRosterUseCases()` follows the weather wiring, and the Attendance, RSVP and My Stats builder calls follow it. The visible order depends on the signed-in role.
 
 ## 3. Use cases
 
@@ -469,9 +465,9 @@ sequenceDiagram
         I->>DAI: getTeamName(teamId)
         DAI->>DAO: getTeamName(teamId)
         DAO-->>I: team name, or null
-        Note over I: null gives "Team Sports Schedule"
+        Note over I: null gives "TEAM Schedule"
     else several teams
-        Note over I: "Team Sports Schedule", no lookup
+        Note over I: "TEAM Schedule", no lookup
     end
     I->>DAI: getEventsForTeams(teamIds)
     DAI->>DAO: getEventsForTeams(teamIds)
@@ -849,18 +845,17 @@ announcements, event notifications, parent links and absence notices - and
 `EntityJsonMapper` is the single place the on-disk shape lives, which is what lets
 the hosted store reuse it row for row.
 
-`db/schema.sql` holds the schema: eight tables (the five original ones plus
-`parent_links`, `absence_notices` and `event_notifications`) whose camelCase quoted columns match
-the JSON keys `EntityJsonMapper` already produces, check constraints on role and
-status, foreign keys between the tables, row level security, and select/insert/
-update policies for the `anon` role. `EntityJsonMapper` stays the single place the
-record shape lives, so the database and the file store share one format.
+`db/schema.sql` holds the schema: nine tables (the five original ones plus
+`parent_links`, `absence_notices`, `event_notifications` and `rsvps`) whose camelCase quoted columns match
+the application JSON keys, with check constraints on role, status and RSVP response,
+foreign keys, row level security, and select/insert/update policies for the `anon` role.
+The database and file store share record formats.
 
 **Connecting.** `DatabaseConfig` looks for the project URL and publishable key in
-this order: `TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY`, then the
-`teamsports.db.url` / `teamsports.db.key` system properties, then
-`%USERPROFILE%\.team-sports\database.properties`, which the in-app **Database
-settings** page writes. That page is a use case like any other
+this order: `TEAM_DB_URL` / `TEAM_DB_KEY`, then the
+`team.db.url` / `team.db.key` system properties, then
+`%USERPROFILE%\.team\database.properties`, which the in-app **Database
+settings** page writes. The names from before the app was renamed TEAM (`TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY`, `teamsports.db.*` and the `.team-sports` folder) are still read when the new ones are not set. That page is a use case like any other
 (`use_case/database_settings`): the interactor owns the rules - both values
 present, an `https://` URL, and never the secret key, which would bypass row
 level security - and owns the wording of every result, while
@@ -1087,8 +1082,7 @@ sign-in page, paste the project URL and publishable key, test and save
   `ManageUsersDataAccessInterface` includes `updateRole` and `updateActive`, which
   `ListAccountsInteractor` never calls. Splitting it would duplicate the
   administrator interface for one method, so it is recorded here instead.
-- Attendance, RSVP and stats are maintained on Aidan's branch and remain subject
-  to integration and review.
+- Attendance, RSVP and stats are integrated with both persistence implementations in PR #11 and await review. Roster management from merged PR #14 is integrated with this branch.
 - **Simultaneous roster edits on the hosted store.** Assign coach, add player and
   remove player read a team and save the whole row back, so if two admins change
   the same team at the same moment, the later save drops the earlier change.
@@ -1105,7 +1099,7 @@ sign-in page, paste the project URL and publishable key, test and save
   section.** A malformed or duplicated record in the parent-link, absence-notice or
   notification sections moves the whole file to `app-data.json.corrupt-<timestamp>`
   and starts empty, like a file that cannot be parsed, instead of stopping startup.
-- City forecasts can differ from conditions at an exact venue. Events outside the 16-day window and missing provider values show unavailable weather.
+- Event forecasts use the venue street address. An unmatched address, a date outside the 16-day window, or missing provider values show unavailable weather.
 - Parent relationships are currently admin-controlled. The original invite/accept design remains a separate L4 product choice.
 
 ## 7. API notes
@@ -1116,7 +1110,7 @@ format (link, how it is used, whether it was called). Alternatives we considered
 are listed in `Plan.md` decision D7.
 
 Supabase (Postgres + REST / PostgREST) - the shared store for accounts, teams,
-events, attendance, announcements, event notifications, parent links and absence
+events, attendance, RSVP responses, announcements, event notifications, parent links and absence
 notices. Its routes were first verified against the real project on 2026-11-23
 when it had five tables: all five answered `200 []`, and `/rest/v1/` answered
 `401 Secret API key required`, which is the healthy answer there and proves
@@ -1403,18 +1397,21 @@ sequenceDiagram
     participant I as Weather or rain-risk interactor
     participant D as Authorized event data port
     participant G as OpenMeteoWeatherGateway
-    participant API as Open-Meteo public endpoints
+    participant Geo as Photon
+    participant API as Open-Meteo
     participant P as Presenter and view model
     Reader->>V: Check weather or Check rain risk
     V->>C: Request forecast or authorized event overview
     C->>W: Start work away from Swing event thread
     W->>I: Execute use case
     I->>D: Verify current role, event, roster, and parent links
-    I->>G: Request city or coordinates and event date
+    I->>G: Request forecast for the street address and event date
     alt Forecast is at most 15 minutes old
         G-->>I: Return cached forecast
     else Lookup requires a refresh
-        G->>API: Resolve city if needed and request 16-day forecast
+        G->>Geo: Resolve the street address if needed
+        Geo-->>G: Address and coordinates or unavailable
+        G->>API: Request a 16-day forecast when the address resolves
         alt Usable response
             API-->>G: Daily temperature and precipitation probability
             G->>G: Validate values and cache available days
@@ -1451,7 +1448,7 @@ The live batch used four public requests in total, consisting of two coordinate 
 
 The offline suite includes regressions for two issues found during final integration. Successful create/edit/cancel flows cancel and clear obsolete rain-risk flags. Event mutations require the actor's current stored COACH role, so a former coach who is now a linked parent cannot retain event-management access. The suite also covers the configured application form flows, rollback, parent-link authorization, repeated absence updates, session clearing, and unavailable forecasts.
 
-The installed package is `build/install/team-sports-platform`, with launcher `bin/team-sports-platform` (or `bin/team-sports-platform.bat` on Windows). Distribution archives are in `build/distributions`, including `team-sports-platform-0.1.0.zip`. The delivery branch remains `daniel/l5-completion` with owning-lane and non-author review pending.
+The installed package is `build/install/team-platform`, with launcher `bin/team-platform` (or `bin/team-platform.bat` on Windows). Distribution archives are in `build/distributions`, including `team-platform-0.1.0.zip`. The delivery branch remains `daniel/l5-completion` with owning-lane and non-author review pending.
 
 ### Other-lane verification
 
@@ -1464,6 +1461,8 @@ The following runs checked other lanes at their recorded branch heads. Both suit
 
 The line references above identify those branch snapshots. Their source is separate from this branch's L5 implementation. The integrated application results above cover the current delivery branch. To repeat the offline check with cached dependencies, run `./gradlew --offline build installDist`. A live check is opt-in through `./gradlew --offline test -Pnetwork`.
 
+**L2 follow-up:** The historical attendance loss identified above has been resolved in PR #11 during the Issue #17 integration. Both stores now preserve attendance records for players outside the current roster, and this behaviour is covered by shared regression tests.
+
 ## 10. Five-minute demo
 
 Create a fresh demo file before the presentation. Use an unused destination, because the seeder refuses to replace a file. Reuse the resulting path when starting or restarting the app.
@@ -1475,11 +1474,11 @@ Create a fresh demo file before the presentation. Use an unused destination, bec
 
 All accounts use password `pw`. The dataset has 15 accounts, three announcements, one example absence notice, eight parent/player relationships, and 42 upcoming events over the next 14 days. Event IDs follow `demo-<teamId>-<day>`, where day 1 is tomorrow relative to seeding.
 
-| Team | Coach | Players | City and first event |
+| Team | Coach | Players | Venue address and first event |
 |---|---|---|---|
-| Toronto Hawks (`demo-team`) | `coach1` | `player1`–`player3` | Toronto, Ontario, `demo-demo-team-1` at 18:00 tomorrow |
-| Ottawa Bears (`north-team`) | `coach2` | `player4`–`player6` | Ottawa, Ontario, `demo-north-team-1` at 19:00 tomorrow |
-| Hamilton Falcons (`south-team`) | `coach1` | `player7`–`player8` | Hamilton, Ontario, `demo-south-team-1` at 20:00 tomorrow |
+| Toronto Hawks (`demo-team`) | `coach1` | `player1`–`player3` | 55 Harbord Street, Toronto, ON. `demo-demo-team-1` at 18:00 tomorrow |
+| Ottawa Bears (`north-team`) | `coach2` | `player4`–`player6` | 2020 Ogilvie Road, Ottawa, ON. `demo-north-team-1` at 19:00 tomorrow |
+| Hamilton Falcons (`south-team`) | `coach1` | `player7`–`player8` | 25 Hester Street, Hamilton, ON. `demo-south-team-1` at 20:00 tomorrow |
 
 The links pair `parent1` with `player1`/`player2`, `parent2` with `player3`/`player4`, `parent3` with `player5`/`player6`, and `parent4` with `player7`/`player8`. `admin1` manages links. The example absence is from `parent1` for `player1` at `demo-demo-team-2`.
 
@@ -1490,7 +1489,203 @@ The links pair `parent1` with `player1`/`player2`, `parent2` with `player3`/`pla
 | 1:25–2:15 | Sign in as `parent1`. Open Announcements and Notifications. In Absence notices choose `player1` and that first event, submit “Medical appointment”, then resubmit “Medical appointment confirmed” | The parent sees the team's post and change history. One notice displays the updated reason |
 | 2:15–2:50 | Sign in as `coach1` and open Absence notices | The feed identifies the parent, child, event, submission time, and updated reason for the coach's team |
 | 2:50–3:25 | Sign in as `player1`, open Calendar, Announcements, and Notifications | Only the player's team data appears, with the updated event time and new post |
-| 3:25–4:25 | Open the first Toronto event, press Check weather, then open Weather and press Check rain risk | A forecast, a labelled cached result, or an explicit unavailable state appears. Measured flags are reflected in Calendar and Events. City or coordinates can correct an ambiguous venue |
+| 3:25–4:25 | Open the first Toronto event and choose Check weather. Sign in as `coach1`, open Weather, and check a street address for a future date. Choose Check rain risk | Event details uses the venue address. The coach can look up an address for a date before scheduling an event. Calendar and Events show measured flags |
 | 4:25–5:00 | Restart using the same demo path and sign in as `parent1` | The updated notice, post, event time, and persisted change history survive reopening |
 
-For the weather step, use a network connection and an event within the 16-day window. A failed lookup may show a labelled stale forecast if the process has a usable cached result. Otherwise show the unavailable message and continue the local communication flow. The API panel credits Open-Meteo under CC BY 4.0. Avoid reseeding the presentation file between steps, since the demo is intended to show persistence.
+For the weather step, use a network connection and a date within the 16-day window. A failed lookup may show a labelled stale forecast if the process has a usable cached result. Otherwise show the unavailable message and continue the local communication flow. The weather views credit OpenStreetMap contributors for addresses and Open-Meteo under CC BY 4.0 for forecasts. Reuse the presentation file between steps to show persistence.
+
+## L2 — Attendance and player statistics (Aidan)
+
+### Glossary
+
+- **Attendance record:** The actual outcome of one player's participation in one event, recorded by the assigned coach. Allowed values are `PRESENT`, `ABSENT`, and `EXCUSED`.
+- **RSVP:** A player's intention to attend a future event (`YES` or `NO`). Legacy `MAYBE` responses remain supported by the persistence layer. An RSVP is *not* an attendance record.
+- **Roster:** The usernames of the players currently assigned to a team.
+- **Attendance history:** Attendance records for the currently authenticated player, restricted to existing, non-cancelled events whose scheduled start time has been reached.
+- **Attendance rate:** Present / (Present + Absent); Excused does not contribute to the denominator. The team should ratify this policy if a different interpretation is expected.
+- **Performance notes:** Optional free-text `statsNotes` attached to an attendance record. Structured per-sport statistics are contingent on decision D1.
+
+### L2 class diagram (conceptual)
+
+```mermaid
+classDiagram
+  class RecordAttendanceView
+  class RecordAttendanceController
+  class RecordAttendanceInputBoundary
+  class RecordAttendanceInteractor
+  class RecordAttendanceOutputBoundary
+  class RecordAttendancePresenter
+  class RecordAttendanceViewModel
+  class RecordAttendanceDataAccessInterface
+  class AppDataStore
+  class FileAppDataAccessObject
+  class SupabaseAppDataAccessObject
+  class AttendanceRecord
+  class RsvpRecord
+
+  RecordAttendanceView --> RecordAttendanceController
+  RecordAttendanceController --> RecordAttendanceInputBoundary
+  RecordAttendanceInputBoundary <|.. RecordAttendanceInteractor
+  RecordAttendanceInteractor --> RecordAttendanceOutputBoundary
+  RecordAttendanceOutputBoundary <|.. RecordAttendancePresenter
+  RecordAttendancePresenter --> RecordAttendanceViewModel
+  RecordAttendanceView --> RecordAttendanceViewModel
+  RecordAttendanceInteractor --> RecordAttendanceDataAccessInterface
+  RecordAttendanceDataAccessInterface <|-- AppDataStore
+  AppDataStore <|.. FileAppDataAccessObject
+  AppDataStore <|.. SupabaseAppDataAccessObject
+  FileAppDataAccessObject --> AttendanceRecord
+  FileAppDataAccessObject --> RsvpRecord
+  SupabaseAppDataAccessObject --> AttendanceRecord
+  SupabaseAppDataAccessObject --> RsvpRecord
+```
+
+### L2 sequence diagram — record attendance
+
+```mermaid
+sequenceDiagram
+    actor Coach
+    participant View as RecordAttendanceView
+    participant Controller as RecordAttendanceController
+    participant UseCase as RecordAttendanceInteractor
+    participant DAO as RecordAttendanceDataAccessInterface
+    participant Presenter as RecordAttendancePresenter
+    participant VM as RecordAttendanceViewModel
+
+    Coach->>View: Choose event, statuses and notes
+    View->>Controller: execute(eventId, statuses, notes)
+    Controller->>UseCase: execute(inputData)
+    UseCase->>DAO: get(actor), getEvent(), getTeam()
+    DAO-->>UseCase: User, Event, Team
+
+    alt Unauthorized, cancelled or not-yet-started event, or invalid roster
+        UseCase->>Presenter: prepareFailView(message)
+    else Valid submission
+        UseCase->>DAO: getAttendanceFor(eventId)
+        DAO-->>UseCase: Existing attendance records
+        alt No changes
+            UseCase->>Presenter: prepareSuccessView(0)
+        else One existing record changed
+            UseCase->>DAO: updateAttendanceRecord(record)
+            DAO-->>UseCase: Success or exception
+            UseCase->>Presenter: Result
+        else Initial or multiple changes
+            UseCase->>DAO: saveAttendanceRoster(eventId, records)
+            DAO-->>UseCase: Success or exception
+            UseCase->>Presenter: Result
+        end
+    end
+
+    Presenter->>VM: setResult(...)
+    VM-->>View: Property change
+    View-->>Coach: Display result
+```
+
+### CRC cards — L2
+
+| Class | Responsibilities | Collaborators |
+|---|---|---|
+| `RecordAttendanceInteractor` | Validate role, event, team and roster; save complete attendance atomically | Current-user port, attendance DAO port, output boundary |
+| `RsvpInteractor` | Check player membership, event timing and coach authorization; store or retrieve responses | Current-user port, RSVP DAO port, output boundary |
+| `EditAttendanceInteractor` | Validate coach ownership and existing record; preserve notes while correcting status | Current-user port, edit DAO port, output boundary |
+| `ViewAttendanceHistoryInteractor` | Retrieve only the authenticated player's history and sort it | Current-user port, history DAO port, output boundary |
+| `ViewStatsInteractor` | Calculate counts and attendance rate for the authenticated player | Current-user port, stats DAO port, output boundary |
+| `FileAppDataAccessObject` | Persist and retrieve attendance and RSVP data with rollback on write failure | JSON mapper, entity classes |
+
+### Outstanding decision
+
+Decision D1 is still not explicitly resolved in the uploaded project plan. This L2 implementation uses the existing free-text `statsNotes` for performance. The conditional `record_stats` use case (UC-C6) must not be marked complete unless the team selects structured statistics and approves its schema. L2 integration with the updated L1/L3 application and persistence layers is complete in PR #11. Roster management from PR #14 is integrated; final review of PR #11 remains pending.
+
+### Hosted database integration
+
+The L2 use cases are supported by both `FileAppDataAccessObject` and `SupabaseAppDataAccessObject` through the shared `AppDataStore` interface.
+
+- Roster attendance is saved atomically using one bulk upsert request in the hosted store.
+- Historical attendance is preserved when players are removed from a team's current roster.
+- Attendance corrections update an existing record's status and performance notes.
+- RSVP responses are persisted independently of recorded attendance.
+- Attendance history and player statistics apply the same eligibility rule to persisted attendance records in both stores: the event must exist, have reached its scheduled start time and not be cancelled. Excluded records remain in storage.
+- The local store returns defensive copies of mutable attendance records and restores its in-memory state when persistence fails.
+- Malformed RSVP data is handled by the existing file validation and quarantine mechanism.
+- The legacy `saveAttendance` method is retained for compatibility and delegates to the roster-saving operation.
+
+Shared L2 contract tests cover both persistence implementations, including failed roster saves, attendance corrections, historical record preservation, player-specific history, defensive copying and RSVP updates. Additional tests verify file reload behaviour, malformed RSVP recovery and single-request hosted roster writes.
+
+The full Gradle build passes. Manual integration testing against a personal Supabase project confirmed attendance recording, attendance correction, performance notes, RSVP updates, player statistics and persistence across application restarts.
+
+The database owner has applied the updated schema to the shared Supabase project, verified the tables and policies, and manually confirmed attendance, RSVP and My Stats functionality. The integration build passed all 575 tests before the subsequent review fixes.
+
+### Review follow-up
+
+Attendance roster loading and both attendance-writing paths reject cancelled events and events that have not reached their scheduled start time (including events with no scheduled time). The decision between a single-record correction and a whole-roster save is made in the use-case layer rather than the Swing view.
+
+Event-list, attendance-history and statistics lookups use per-execution caches to avoid repeated hosted database requests. Event labels and RSVP response rows are formatted by presenters, and attendance-rate calculation belongs to the stats interactor.
+
+Players can view their own saved RSVP responses, while coaches can view responses for all current roster players, including those who have not responded. The RSVP event list excludes past and cancelled events.
+
+Regression tests cover cancelled-event rejection, attendance save routing, event-list authorization, repeated lookup prevention and RSVP response visibility.
+
+Additional L2 tests cover interactor validation and authorization,
+attendance save routing, RSVP visibility, history and statistics,
+controller input conversion, presenter output handling, and Swing
+interactions. The Swing tests verify attendance submission, RSVP
+selection and visibility, session resets, read-only history, and
+refresh behaviour.
+
+The Attendance, RSVP and My Stats pages reuse the application's
+shared `UiStyle` infrastructure for consistent typography, colours,
+cards, buttons, dropdowns and spacing. `L2FormStyles` delegates to
+the shared styling utilities rather than maintaining an independent
+visual theme.
+
+The updated layouts use centred content areas, external page
+headings, rounded cards and scrollable containers. The attendance
+roster adapts its height to the number of players, the RSVP response
+area has improved readability, and the attendance history table uses
+human-readable dates and times, event types and colour-coded attendance
+statuses without exposing internal event IDs. The New Event page also inherits the shared styling.
+
+These presentation changes preserve the existing use-case boundaries,
+authorization rules and persistence behaviour.
+
+### Attendance eligibility follow-up
+
+The scheduled start time is the inclusive boundary for attendance roster loading, recording and corrections. Time-based validation uses an injectable clock, defaulting to the system's local time, consistent with the application's event date/time model. RSVP continues to be available only before the event starts.
+
+Attendance history and statistics exclude records associated with missing, cancelled, future or undated events without deleting those records. Both use the same eligibility rule and cache event lookups within each execution. Regression tests cover the timing boundary, future-event rejection, cancellation after recording, missing-event filtering, consistent history/statistics totals and event-lookup caching.
+
+### Final UI and roster integration follow-up
+
+The merged L4 roster use cases and L2 attendance/RSVP use cases share the same
+local and hosted stores. Both sets of builder methods are registered; no
+Roster or My Stats placeholder remains. The combined database schema retains
+the RSVP table and the case-insensitive unique index for team IDs. Andy confirmed that the combined schema has been reapplied to the shared project.
+
+Attendance and RSVP selectors show readable event dates and types rather than
+raw timestamps. The player RSVP page shows a compact saved-answer status and
+preselects a saved Yes or No for editing; unanswered and legacy Maybe states
+require an explicit Yes or No before submission. Coaches see a read-only
+table of all current roster players, including non-responders. Empty event
+lists disable submission and display an explanatory message. My Stats omits
+internal event IDs and preserves chronological sorting of the underlying dates.
+
+Updated Swing and presenter tests cover the new presentation behaviour,
+including saved-answer changes, role isolation, session/event resets, empty
+states, failed saves, readable dates and non-editable history.
+
+### Attendance event selector follow-up
+
+The Attendance page requests a dedicated attendance listing mode. It reuses
+`AttendanceEventPolicy` to exclude future, cancelled and undated events and
+shows only the signed-in coach's eligible team events, newest first. The
+first eligible event is automatically selected; a still-eligible selection
+is retained when refreshing the list. Empty lists disable attendance saving
+and explain why no event is available. General and RSVP listings retain their
+existing behaviour. The attendance-writing use cases independently enforce
+the eligibility rule. Regression tests cover filtering, ordering, controller
+routing, initial selection and empty lists.
+
+### Remaining policy decision and known limitation
+
+- Whether and how coaches should be able to correct historical attendance for players who are no longer members of the team. The existing behaviour is retained until the team agrees on a policy.
+- Attendance submissions do not detect concurrent or stale form edits. A submission may overwrite attendance changes saved by another session after the form was loaded. Conflict detection is deferred.

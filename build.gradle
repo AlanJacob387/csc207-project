@@ -3,7 +3,7 @@ plugins {
     id 'application'
 }
 
-group = 'org.teamsports'
+group = 'org.team'
 version = '0.1.0'
 
 // Target Java 17 bytecode; builds with any JDK 17+
@@ -16,7 +16,7 @@ repositories {
 }
 
 dependencies {
-    // HTTP client for external APIs (course DB API, Open-Meteo, Nominatim)
+    // HTTP client for external APIs (course DB API, Open-Meteo, Photon)
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     // JSON parsing
     implementation 'org.json:json:20240303'
@@ -31,7 +31,7 @@ application {
 }
 
 tasks.named('run', JavaExec) {
-    systemProperty 'teamsports.data', providers.gradleProperty('appData').getOrElse('data/app-data.json')
+    systemProperty 'team.data', providers.gradleProperty('appData').getOrElse('data/app-data.json')
 }
 
 tasks.register('seedDemo', JavaExec) {

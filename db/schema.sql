@@ -1,4 +1,4 @@
--- Team Sports - schema for the hosted store (Supabase Postgres).
+-- TEAM (Team Events and Athlete Management) - schema for the hosted store (Supabase Postgres).
 --
 -- Column names deliberately match the JSON keys EntityJsonMapper already uses
 -- ("displayName", "teamId", ...), so the local file store and the database keep
@@ -292,3 +292,32 @@ notify pgrst, 'reload schema';
 -- Demo accounts are NOT seeded here on purpose: the app inserts them through
 -- UserFactory on first run (insert-only), so their passwords are hashed with
 -- the same code path as a real signup.
+
+-- Player RSVP responses, separate from recorded attendance.
+create table if not exists public.rsvps (
+    "eventId" text not null
+        references public.events ("eventId") on delete cascade,
+    "playerUsername" text not null
+        references public.users ("username") on delete cascade,
+    "response" text not null
+        check ("response" in ('YES', 'NO', 'MAYBE')),
+    primary key ("eventId", "playerUsername")
+);
+
+alter table public.rsvps enable row level security;
+
+grant select, insert, update
+    on public.rsvps to anon, authenticated;
+
+drop policy if exists rsvps_select on public.rsvps;
+create policy rsvps_select on public.rsvps
+    for select to anon, authenticated using (true);
+
+drop policy if exists rsvps_insert on public.rsvps;
+create policy rsvps_insert on public.rsvps
+    for insert to anon, authenticated with check (true);
+
+drop policy if exists rsvps_update on public.rsvps;
+create policy rsvps_update on public.rsvps
+    for update to anon, authenticated
+    using (true) with check (true);

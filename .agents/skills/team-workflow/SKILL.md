@@ -1,9 +1,9 @@
 ---
-name: team-sports-workflow
-description: Review and change the CSC207 Team Sports repository using its ownership rules, feature naming, focused commits, and data preservation requirements. Applies to Daniel Markusson's L5 work and shared project contributions.
+name: team-workflow
+description: Review and change the CSC207 TEAM (Team Events and Athlete Management) repository using its ownership rules, feature naming, focused commits, and data preservation requirements. Applies to Daniel Markusson's L5 work and shared project contributions.
 ---
 
-# Team Sports project workflow
+# TEAM project workflow
 
 ## Naming and writing
 

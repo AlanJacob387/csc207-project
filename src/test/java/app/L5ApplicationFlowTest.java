@@ -5,10 +5,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.awt.Component;
 import java.awt.Container;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import javax.swing.JButton;
 import javax.swing.JPanel;
@@ -17,6 +21,8 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,6 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
 import data_access.FileAppDataAccessObject;
 import entity.Role;
 import entity.User;
+import use_case.view_event_weather.WeatherForecast;
 import view.AbsenceNoticesView;
 import view.CreateEventView;
 import view.LoginView;
@@ -32,6 +39,7 @@ import view.ParentLinksView;
 import view.CalendarView;
 import view.EventDetailsView;
 import view.EventsListView;
+import view.WeatherView;
 
 /** Exercises the production entry-point wiring with isolated data and real Swing actions. */
 class L5ApplicationFlowTest {
@@ -142,6 +150,68 @@ class L5ApplicationFlowTest {
             assertEquals("Kingston, Ontario", store.getEvent("demo-demo-team-1").getLocation());
             assertFalse(components(calendar).stream().filter(JLabel.class::isInstance).map(JLabel.class::cast)
                     .anyMatch(label -> label.getText().contains("Rain risk 80%")));
+        });
+    }
+
+    @Test
+    void aCoachCanUseTheWeatherTabForAnUnscheduledAddressAndDate() throws Exception {
+        final FileAppDataAccessObject store = new FileAppDataAccessObject(directory.resolve("app.json"));
+        final String address = "100 Devonshire Place, Toronto, ON";
+        final LocalDate date = LocalDate.now().plusDays(3);
+        final CountDownLatch shown = new CountDownLatch(1);
+        final JPanel[] application = new JPanel[1];
+        SwingUtilities.invokeAndWait(() -> {
+            final AppBuilder builder = new AppBuilder(store) {
+                @Override
+                public AppBuilder addWeatherUseCases() {
+                    return addWeatherUseCases((requestedAddress, requestedDate) -> {
+                        assertEquals(address, requestedAddress);
+                        assertEquals(date, requestedDate);
+                        return new WeatherForecast(requestedDate, 12.5, 65, requestedAddress, Instant.now(), false);
+                    });
+                }
+            };
+            final JPanel app = Main.configure(builder).buildContent();
+            application[0] = app;
+            login(app, "coach1");
+            button(app, "Weather").doClick(0);
+            final WeatherView weather = child(app, WeatherView.class);
+            assertTrue(weather.isVisible());
+            final JTextArea result = named(weather, "addressForecastResult", JTextArea.class);
+            result.getDocument().addDocumentListener(new DocumentListener() {
+                @Override
+                public void insertUpdate(DocumentEvent event) {
+                    if (result.getText().contains("65%")) {
+                        shown.countDown();
+                    }
+                }
+
+                @Override
+                public void removeUpdate(DocumentEvent event) { }
+
+                @Override
+                public void changedUpdate(DocumentEvent event) { }
+            });
+            named(weather, "forecastAddress", JTextField.class).setText(address);
+            named(weather, "forecastDate", JTextField.class).setText(date.toString());
+            button(weather, "Check forecast").doClick(0);
+        });
+        assertTrue(shown.await(3, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            final JPanel app = application[0];
+            final WeatherView weather = child(app, WeatherView.class);
+            final JTextArea result = named(weather, "addressForecastResult", JTextArea.class);
+            assertTrue(result.getText().contains(address));
+            assertTrue(result.getText().contains(date.toString()));
+            assertEquals(42, store.getAllEvents().size());
+            assertEquals(42, store.getEventNotifications().size());
+
+            button(app, "Log out").doClick(0);
+            login(app, "parent1");
+            button(app, "Weather").doClick(0);
+            assertFalse(button(weather, "Check forecast").isEnabled());
+            assertTrue(button(weather, "Check rain risk").isEnabled());
+            assertFalse(result.getText().contains(address));
         });
     }
 

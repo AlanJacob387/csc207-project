@@ -45,6 +45,9 @@ public class Main {
                     .addAbsenceNoticeUseCases()
                     .addParentLinksUseCase()
                     .addWeatherUseCases()
-                    .addRosterUseCases();
+                    .addRosterUseCases()
+                    .addRecordAttendanceUseCase()
+                    .addRsvpUseCase()
+                    .addMyStatsUseCases();
     }
 }

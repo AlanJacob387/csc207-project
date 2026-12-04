@@ -23,6 +23,7 @@ import entity.User;
 
 class ViewEventWeatherInteractorTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
+    private static final String VENUE_ADDRESS = "55 Harbord Street, Toronto, ON";
     private Store store;
     private Result result;
     private AtomicInteger calls;
@@ -43,10 +44,30 @@ class ViewEventWeatherInteractorTest {
         execute("coach", false, gateway);
         assertNotNull(result.data);
         assertNull(result.data.forecast());
+        assertEquals(VENUE_ADDRESS, result.data.location());
         assertEquals(0, calls.get());
         execute("coach", true, gateway);
+        assertEquals(VENUE_ADDRESS, result.data.forecast().location());
         assertTrue(result.data.forecast().isRainRisk());
         assertEquals(1, calls.get());
+    }
+
+    @Test
+    void aReaderCanEnterTheAddressOfAnOlderEventWithoutChangingTheEvent() {
+        store.event.setLocation("Old gym");
+        new ViewEventWeatherInteractor(store, result, gateway, CLOCK)
+                .execute(new ViewEventWeatherInputData("coach", "event", "  " + VENUE_ADDRESS + "  ", true));
+
+        assertEquals(VENUE_ADDRESS, result.data.forecast().location());
+        assertEquals("Old gym", store.event.getLocation());
+    }
+
+    @Test
+    void aDeactivatedCoachCannotLookUpAnEventAddress() {
+        store.users.put("coach", new User("coach", "pw", "Coach", Role.COACH, false));
+        execute("coach", true, gateway);
+        assertNotNull(result.error);
+        assertEquals(0, calls.get());
     }
 
     @Test
@@ -125,14 +146,14 @@ class ViewEventWeatherInteractorTest {
 
     private void execute(String username, boolean fetch, EventWeatherGateway weather) {
         new ViewEventWeatherInteractor(store, result, weather, CLOCK)
-                .execute(new ViewEventWeatherInputData(username, "event", "Toronto, Ontario", fetch));
+                .execute(new ViewEventWeatherInputData(username, "event", null, fetch));
     }
 
     static final class Store implements ViewEventWeatherDataAccessInterface {
         final Map<String, User> users = new HashMap<>();
         final Team team = new Team("team", "Team", "Soccer", "coach");
         final Event event = new Event("event", "team", Event.EventType.PRACTICE,
-                LocalDateTime.of(2026, 11, 24, 18, 0), "Toronto, Ontario", null);
+                LocalDateTime.of(2026, 11, 24, 18, 0), VENUE_ADDRESS, null);
         final List<String> links = new ArrayList<>(List.of("player"));
         Store() {
             for (Role role : Role.values()) {

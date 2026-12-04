@@ -44,6 +44,13 @@ public class CreateEventViewModel {
         support.firePropertyChange("state", null, this);
     }
 
+    /** Clears both messages, for example when a different user signs in. */
+    public void clear() {
+        this.successMessage = "";
+        this.errorMessage = "";
+        support.firePropertyChange("state", null, this);
+    }
+
     public void addPropertyChangeListener(PropertyChangeListener listener) {
         support.addPropertyChangeListener(listener);
     }

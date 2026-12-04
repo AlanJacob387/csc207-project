@@ -1602,8 +1602,7 @@ Attendance history and statistics exclude records associated with missing, cance
 The merged L4 roster use cases and L2 attendance/RSVP use cases share the same
 local and hosted stores. Both sets of builder methods are registered; no
 Roster or My Stats placeholder remains. The combined database schema retains
-the RSVP table and the case-insensitive unique index for team IDs. The database
-owner should confirm the latter index has been applied to the shared project.
+the RSVP table and the case-insensitive unique index for team IDs. Andy confirmed that the combined schema has been reapplied to the shared project.
 
 Attendance and RSVP selectors show readable event dates and types rather than
 raw timestamps. The player RSVP page shows a compact saved-answer status and
@@ -1616,6 +1615,18 @@ internal event IDs and preserves chronological sorting of the underlying dates.
 Updated Swing and presenter tests cover the new presentation behaviour,
 including saved-answer changes, role isolation, session/event resets, empty
 states, failed saves, readable dates and non-editable history.
+
+### Attendance event selector follow-up
+
+The Attendance page requests a dedicated attendance listing mode. It reuses
+`AttendanceEventPolicy` to exclude future, cancelled and undated events and
+shows only the signed-in coach's eligible team events, newest first. The
+first eligible event is automatically selected; a still-eligible selection
+is retained when refreshing the list. Empty lists disable attendance saving
+and explain why no event is available. General and RSVP listings retain their
+existing behaviour. The attendance-writing use cases independently enforce
+the eligibility rule. Regression tests cover filtering, ordering, controller
+routing, initial selection and empty lists.
 
 ### Remaining policy decision and known limitation
 

@@ -4,6 +4,7 @@ import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import entity.Role;
 import entity.Team;
 import entity.User;
 
+import use_case.attendance.AttendanceEventPolicy;
 import use_case.current_user.CurrentUserInterface;
 
 /** Lists events accessible to the signed-in coach or player. */
@@ -43,7 +45,7 @@ public final class ListAvailableEventsInteractor
     }
 
     @Override
-    public void execute(boolean rsvpOnly) {
+    public void execute(Mode mode) {
         try {
             final User user =
                     dao.get(currentUser.getCurrentUsername());
@@ -58,9 +60,13 @@ public final class ListAvailableEventsInteractor
             final LocalDateTime now = LocalDateTime.now(clock);
 
             for (Event event : dao.getAllEvents()) {
-                if (rsvpOnly && (event.isCancelled()
+                if (mode == Mode.RSVP && (event.isCancelled()
                         || event.getDateTime() == null
                         || !event.getDateTime().isAfter(now))) {
+                    continue;
+                }
+
+                if (mode == Mode.ATTENDANCE && !AttendanceEventPolicy.isEligible(event, now)) {
                     continue;
                 }
 
@@ -86,7 +92,7 @@ public final class ListAvailableEventsInteractor
                         && team.getPlayerUsernames().contains(
                                 user.getUsername());
 
-                if (coach || player) {
+                if (coach || (mode != Mode.ATTENDANCE && player)) {
                     options.add(new AvailableEvent(
                             event.getEventId(),
                             event.getDateTime(),
@@ -96,6 +102,10 @@ public final class ListAvailableEventsInteractor
                 }
             }
 
+            if (mode == Mode.ATTENDANCE) {
+                options.sort(Comparator.comparing(AvailableEvent::getDateTime)
+                        .reversed().thenComparing(AvailableEvent::getEventId));
+            }
             output.prepareSuccessView(options);
         }
         catch (IllegalStateException | UncheckedIOException ex) {

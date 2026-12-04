@@ -252,17 +252,20 @@ class L2InterfaceAdapterTest {
 
     @Test
     void eventControllerSelectsCorrectListingMode() {
-        final AtomicReference<Boolean> received =
+        final AtomicReference<ListAvailableEventsInputBoundary.Mode> received =
                 new AtomicReference<>();
 
         final ListAvailableEventsController controller =
                 new ListAvailableEventsController(received::set);
 
         controller.execute();
-        assertEquals(Boolean.FALSE, received.get());
+        assertEquals(ListAvailableEventsInputBoundary.Mode.ALL, received.get());
 
         controller.executeForRsvp();
-        assertEquals(Boolean.TRUE, received.get());
+        assertEquals(ListAvailableEventsInputBoundary.Mode.RSVP, received.get());
+
+        controller.executeForAttendance();
+        assertEquals(ListAvailableEventsInputBoundary.Mode.ATTENDANCE, received.get());
     }
 
     @Test

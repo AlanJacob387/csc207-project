@@ -9,7 +9,10 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +30,8 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 import entity.AttendanceRecord;
+import entity.Event;
+import entity.Team;
 import entity.Role;
 import entity.RsvpRecord;
 import entity.User;
@@ -35,6 +40,7 @@ import interface_adapter.edit_attendance.EditAttendanceController;
 import interface_adapter.edit_attendance.EditAttendanceViewModel;
 import interface_adapter.list_available_events.EventOption;
 import interface_adapter.list_available_events.ListAvailableEventsController;
+import interface_adapter.list_available_events.ListAvailableEventsPresenter;
 import interface_adapter.list_available_events.ListAvailableEventsViewModel;
 import interface_adapter.record_attendance.RecordAttendanceController;
 import interface_adapter.record_attendance.RecordAttendanceViewModel;
@@ -45,6 +51,8 @@ import interface_adapter.view_attendance_history.ViewAttendanceHistoryController
 import interface_adapter.view_attendance_history.ViewAttendanceHistoryViewModel;
 import interface_adapter.view_stats.ViewStatsController;
 import interface_adapter.view_stats.ViewStatsViewModel;
+import use_case.list_available_events.ListAvailableEventsDataAccessInterface;
+import use_case.list_available_events.ListAvailableEventsInteractor;
 import use_case.record_attendance.RecordAttendanceInputBoundary;
 import use_case.record_attendance.RecordAttendanceInputData;
 import use_case.rsvp.RsvpInputData;
@@ -87,6 +95,89 @@ class L2ViewTest {
             assertEquals("e1", received.get().getEventId());
             assertEquals(AttendanceRecord.Status.PRESENT, received.get().getStatuses().get("p1"));
             assertEquals("Two assists", received.get().getNotes().get("p1"));
+        });
+    }
+
+    @Test
+    void attendanceInitiallySelectsNewestEligibleEvent() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            final Session session = new Session();
+            final User coach = new User("coach1", "pw", "Coach", Role.COACH);
+            session.setCurrentUser(coach);
+            final Clock clock = Clock.fixed(Instant.parse("2026-12-04T12:00:00Z"), ZoneOffset.UTC);
+            final LocalDateTime now = LocalDateTime.now(clock);
+            final Team team = new Team("team", "Demo Team", "Basketball", "coach1");
+            final Event older = new Event("older", "team", Event.EventType.PRACTICE,
+                    now.minusDays(3), "Gym", null);
+            final Event latest = new Event("latest", "team", Event.EventType.PRACTICE,
+                    now.minusDays(1), "Gym", null);
+            final Event future = new Event("future", "team", Event.EventType.PRACTICE,
+                    now.plusDays(1), "Gym", null);
+            final Event cancelled = new Event("cancelled", "team", Event.EventType.PRACTICE,
+                    now.minusHours(1), "Gym", null);
+            cancelled.cancel();
+            final ListAvailableEventsDataAccessInterface store = new ListAvailableEventsDataAccessInterface() {
+                @Override
+                public User get(String username) { return coach; }
+                @Override
+                public List<Event> getAllEvents() { return List.of(future, older, cancelled, latest); }
+                @Override
+                public Team getTeam(String teamId) { return team; }
+            };
+            final ListAvailableEventsViewModel eventModel = new ListAvailableEventsViewModel();
+            final ListAvailableEventsController listController = new ListAvailableEventsController(
+                    new ListAvailableEventsInteractor(store, new ListAvailableEventsPresenter(eventModel),
+                            session, clock));
+            final RecordAttendanceViewModel recordModel = new RecordAttendanceViewModel();
+            final List<String> loaded = new ArrayList<>();
+            final RecordAttendanceInputBoundary record = new RecordAttendanceInputBoundary() {
+                @Override
+                public void execute(RecordAttendanceInputData data) { fail("Unexpected save"); }
+                @Override
+                public void loadRoster(String eventId) { loaded.add(eventId); }
+            };
+            final RecordAttendanceView view = new RecordAttendanceView(
+                    new RecordAttendanceController(record), recordModel,
+                    new EditAttendanceController(data -> fail("Unexpected edit")),
+                    new EditAttendanceViewModel(), session, listController, eventModel);
+
+            // Use the same controller entry point as the page's showing listener.
+            listController.executeForAttendance();
+
+            final JComboBox<?> selector = components(view, JComboBox.class).get(0);
+            assertEquals(2, selector.getItemCount());
+            assertEquals("latest", ((EventOption) selector.getSelectedItem()).getEventId());
+            assertEquals("older", ((EventOption) selector.getItemAt(1)).getEventId());
+            assertEquals(List.of("latest"), loaded);
+
+            selector.setSelectedIndex(1);
+            listController.executeForAttendance();
+            assertEquals("older", ((EventOption) selector.getSelectedItem()).getEventId());
+        });
+    }
+
+    @Test
+    void emptyAttendanceListDoesNotLoadRosterOrEnableSave() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            final Session session = new Session();
+            session.setCurrentUser(new User("coach1", "pw", "Coach", Role.COACH));
+            final ListAvailableEventsViewModel eventModel = new ListAvailableEventsViewModel();
+            final RecordAttendanceInputBoundary record = new RecordAttendanceInputBoundary() {
+                @Override
+                public void execute(RecordAttendanceInputData data) { fail("Unexpected save"); }
+                @Override
+                public void loadRoster(String eventId) { fail("Unexpected roster load"); }
+            };
+            final RecordAttendanceView view = new RecordAttendanceView(
+                    new RecordAttendanceController(record), new RecordAttendanceViewModel(),
+                    new EditAttendanceController(data -> fail("Unexpected edit")),
+                    new EditAttendanceViewModel(), session,
+                    new ListAvailableEventsController(mode -> { }), eventModel);
+            eventModel.setEvents(List.of());
+            assertFalse(components(view, JComboBox.class).get(0).isEnabled());
+            assertFalse(button(view, "Save attendance").isEnabled());
+            assertTrue(hasVisibleLabel(view,
+                    "No started, non-cancelled team events available for attendance."));
         });
     }
 

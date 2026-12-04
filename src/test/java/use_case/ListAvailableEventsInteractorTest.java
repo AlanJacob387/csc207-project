@@ -19,6 +19,7 @@ import entity.User;
 
 import use_case.current_user.CurrentUserInterface;
 import use_case.list_available_events.*;
+import use_case.list_available_events.ListAvailableEventsInputBoundary.Mode;
 
 class ListAvailableEventsInteractorTest {
 
@@ -153,19 +154,49 @@ class ListAvailableEventsInteractorTest {
     }
 
     @Test
-    void attendanceListStillIncludesHistoricalEvents() {
+    void attendanceListContainsOnlyEligibleOwnedEventsNewestFirst() {
         current.username = "coach1";
+        final Event older = new Event("older", "a", Event.EventType.PRACTICE,
+                LocalDateTime.of(2026, 10, 29, 18, 0), "Gym", null);
+        final Event recent = new Event("recent", "a", Event.EventType.PRACTICE,
+                LocalDateTime.of(2026, 10, 31, 18, 0), "Gym", null);
+        final Event starting = new Event("starting", "a", Event.EventType.PRACTICE,
+                LocalDateTime.now(CLOCK), "Gym", null);
+        final Event cancelled = new Event("cancelled", "a", Event.EventType.PRACTICE,
+                LocalDateTime.of(2026, 10, 30, 18, 0), "Gym", null);
+        cancelled.cancel();
+        final Event undated = new Event("undated", "a", Event.EventType.PRACTICE,
+                null, "Gym", null);
+        final Event foreign = new Event("foreign", "b", Event.EventType.PRACTICE,
+                LocalDateTime.now(CLOCK), "Gym", null);
+        final Event missingTeam = new Event("missing", "missing", Event.EventType.PRACTICE,
+                LocalDateTime.now(CLOCK), "Gym", null);
+        store.events = List.of(first, older, cancelled, recent, undated,
+                foreign, missingTeam, starting);
 
-        final Event past = new Event(
-                "past", "a", Event.EventType.PRACTICE,
-                LocalDateTime.of(2026, 10, 31, 18, 0),
-                "Gym", null);
+        interactor().execute(Mode.ATTENDANCE);
 
-        store.events = List.of(first, past);
+        assertNull(output.error);
+        assertEquals(List.of("starting", "recent", "older"), eventIds());
+        assertEquals(1, store.lookups.get("a"));
+        assertEquals(1, store.lookups.get("b"));
+    }
 
-        interactor().execute();
+    @Test
+    void attendanceModeIsCoachOnly() {
+        current.username = "player1";
+        store.events = List.of(new Event("past", "a", Event.EventType.PRACTICE,
+                LocalDateTime.now(CLOCK).minusDays(1), "Gym", null));
+        interactor().execute(Mode.ATTENDANCE);
+        assertTrue(output.events.isEmpty());
+    }
 
-        assertEquals(List.of("e1", "past"), eventIds());
+    @Test
+    void attendanceModeReturnsEmptyWhenNoEventsHaveStarted() {
+        current.username = "coach1";
+        interactor().execute(Mode.ATTENDANCE);
+        assertNull(output.error);
+        assertTrue(output.events.isEmpty());
     }
 
     private final class FakeStore

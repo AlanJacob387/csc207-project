@@ -89,6 +89,9 @@ public final class RecordAttendanceView extends JPanel {
             try {
                 eventSelector.removeAllItems();
                 for (EventOption item : eventModel.getEvents()) { eventSelector.addItem(item); }
+                if (eventSelector.getItemCount() > 0) {
+                    eventSelector.setSelectedIndex(0);
+                }
                 if (previousId != null) {
                     for (int index = 0; index < eventSelector.getItemCount(); index++) {
                         if (eventSelector.getItemAt(index).getEventId().equals(previousId)) {
@@ -108,7 +111,7 @@ public final class RecordAttendanceView extends JPanel {
                 recordController.loadRoster(currentEventId());
             }
             else {
-                countLabel.setText("No team events available.");
+                countLabel.setText("No started, non-cancelled team events available for attendance.");
             }
         });
         recordModel.addPropertyChangeListener(e -> {
@@ -135,11 +138,11 @@ public final class RecordAttendanceView extends JPanel {
             finally { repopulatingEvents = false; }
             eventSelector.setEnabled(false);
             clearEventState();
-            if (isShowing()) { this.listController.execute(); }
+            if (isShowing()) { this.listController.executeForAttendance(); }
         });
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
-                this.listController.execute();
+                this.listController.executeForAttendance();
             }
         });
     }

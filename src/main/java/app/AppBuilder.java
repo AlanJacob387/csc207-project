@@ -292,8 +292,10 @@ public class AppBuilder {
         session.addPropertyChangeListener(evt -> appShell.applyRole(session.getCurrentRole()));
 
         calendarView = new CalendarView();
+        session.addPropertyChangeListener(evt -> calendarView.reset());
         appShell.addPage("Calendar", calendarView);
         eventsListView = new EventsListView();
+        session.addPropertyChangeListener(evt -> eventsListView.reset());
         appShell.addPage("Events", eventsListView);
         appShell.addPage("My Stats",
                 placeholder("My Stats - TODO (view_stats use case)"), Role.PLAYER);
@@ -350,7 +352,7 @@ public class AppBuilder {
                 new CreateEventInteractor(dataAccess, presenter, session));
 
         appShell.addPage("New Event",
-                pad(new CreateEventView(controller, createEventViewModel)), Role.COACH);
+                pad(new CreateEventView(controller, createEventViewModel, session)), Role.COACH);
         return this;
     }
 

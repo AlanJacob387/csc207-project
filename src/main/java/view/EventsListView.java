@@ -168,7 +168,11 @@ public class EventsListView extends JPanel implements PropertyChangeListener {
         header.add(filters, BorderLayout.EAST);
 
         teamBox.addItem(TeamItem.ALL);
-        typeBox.addActionListener(e -> refresh());
+        typeBox.addActionListener(e -> {
+            if (!updatingFilters) {
+                refresh();
+            }
+        });
         teamBox.addActionListener(e -> {
             if (!updatingFilters) {
                 refresh();
@@ -197,6 +201,26 @@ public class EventsListView extends JPanel implements PropertyChangeListener {
      */
     public void setOnOpenEvent(Consumer<String> onOpenEvent) {
         this.onOpenEvent = onOpenEvent;
+    }
+
+    /**
+     * Forgets everything loaded for the previous user: the rows, the message,
+     * both filters and the previous user's teams. Called when the session changes.
+     *
+     * Nothing is requested here. The page reloads the next time it comes on
+     * screen, under whoever is signed in by then.
+     */
+    public void reset() {
+        tableModel.setRowCount(0);
+        rowEventIds.clear();
+        rowCancelled.clear();
+        updatingFilters = true;
+        typeBox.setSelectedIndex(0);
+        teamBox.removeAllItems();
+        teamBox.addItem(TeamItem.ALL);
+        updatingFilters = false;
+        messageLabel.setText(" ");
+        cards.show(body, TABLE_CARD);
     }
 
     /** Reloads the list with the current filters. */

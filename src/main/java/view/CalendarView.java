@@ -196,6 +196,25 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         this.onOpenEvent = onOpenEvent;
     }
 
+    /**
+     * Forgets everything loaded for the previous user: the events, any message,
+     * and where they had navigated to. Called when the session changes.
+     *
+     * Nothing is requested here. The page reloads the next time it comes on
+     * screen, under whoever is signed in by then.
+     */
+    public void reset() {
+        events.clear();
+        statusBanner.clear();
+        loadedFrom = null;
+        loadedTo = null;
+        viewMode = ViewMode.MONTH;
+        currentMonth = YearMonth.now();
+        weekAnchor = LocalDate.now();
+        monthToggle.setSelected(true);
+        render();
+    }
+
     /** Reloads the visible range, e.g. after an event was changed elsewhere. */
     public void refresh() {
         loadedFrom = null;

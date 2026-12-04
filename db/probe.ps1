@@ -7,11 +7,15 @@
 # Usage, after setting the two variables (see db/README.md):
 #   ./db/probe.ps1
 
-$base = $env:TEAMSPORTS_DB_URL
-$key = $env:TEAMSPORTS_DB_KEY
+# TEAMSPORTS_DB_URL and TEAMSPORTS_DB_KEY, the names from before the app was
+# renamed TEAM, are still read when the new ones are not set.
+$base = $env:TEAM_DB_URL
+if (-not $base) { $base = $env:TEAMSPORTS_DB_URL }
+$key = $env:TEAM_DB_KEY
+if (-not $key) { $key = $env:TEAMSPORTS_DB_KEY }
 
 if (-not $base -or -not $key) {
-    Write-Host 'Set TEAMSPORTS_DB_URL and TEAMSPORTS_DB_KEY first (see db/README.md).'
+    Write-Host 'Set TEAM_DB_URL and TEAM_DB_KEY first (see db/README.md).'
     exit 1
 }
 
@@ -21,7 +25,7 @@ if (-not $base -or -not $key) {
 $base = $base.Trim().TrimEnd('/')
 if ($base -match '/rest/v1$') {
     $base = $base -replace '/rest/v1$', ''
-    Write-Host 'Note: TEAMSPORTS_DB_URL ended in /rest/v1 - using the project URL instead.'
+    Write-Host 'Note: the URL ended in /rest/v1 - using the project URL instead.'
 }
 $key = $key.Trim()
 

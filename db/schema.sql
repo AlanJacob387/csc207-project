@@ -1,4 +1,4 @@
--- Team Sports - schema for the hosted store (Supabase Postgres).
+-- TEAM (Team Events and Athlete Management) - schema for the hosted store (Supabase Postgres).
 --
 -- Column names deliberately match the JSON keys EntityJsonMapper already uses
 -- ("displayName", "teamId", ...), so the local file store and the database keep

@@ -77,12 +77,13 @@ final class UiStyle {
     /**
      * How much larger than the design every size is drawn: 1 on a screen up to
      * 1440 by 900, growing with the screen to at most 1.8. The system property
-     * teamsports.uiScale overrides it, for a screenshot or a check.
+     * team.uiScale overrides it, for a screenshot or a check; teamsports.uiScale,
+     * its name before the app was renamed TEAM, is still read.
      */
     static final float SCALE = pickScale();
 
     /** Client property holding a rounded button's height, when it is not the default. */
-    private static final String HEIGHT_KEY = "teamsports.buttonHeight";
+    private static final String HEIGHT_KEY = "team.buttonHeight";
 
     private static final List<String> PREFERRED_FAMILIES =
             Arrays.asList("Inter", "Segoe UI", "Helvetica Neue", "Arial");
@@ -92,7 +93,8 @@ final class UiStyle {
     }
 
     private static float pickScale() {
-        final String forced = System.getProperty("teamsports.uiScale");
+        final String forced = System.getProperty("team.uiScale",
+                System.getProperty("teamsports.uiScale"));
         if (forced != null) {
             try {
                 return clampScale(Float.parseFloat(forced));

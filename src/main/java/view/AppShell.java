@@ -141,7 +141,7 @@ public class AppShell extends JPanel {
         sidebar.setPreferredSize(new Dimension(220, 0));
         sidebar.setBorder(BorderFactory.createEmptyBorder(24, 16, 24, 16));
 
-        final JLabel brand = new JLabel("Team Sports");
+        final JLabel brand = new JLabel("TEAM");
         brand.setIcon(new BrandMark(28));
         brand.setIconTextGap(10);
         brand.setFont(FONT_BRAND);

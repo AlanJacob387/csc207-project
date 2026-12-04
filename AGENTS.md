@@ -1,7 +1,7 @@
 # Project working rules
 
 Before reviewing or changing this repository, read and follow
-[the project workflow](.agents/skills/team-sports-workflow/SKILL.md).
+[the project workflow](.agents/skills/team-workflow/SKILL.md).
 It covers naming, commits, preserving existing work, team ownership, and cost
 notices. Apply it throughout this repository.
 

@@ -13,7 +13,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -34,15 +33,17 @@ import java.util.function.Consumer;
 import java.io.File;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -61,8 +62,11 @@ import interface_adapter.view_schedule.ViewScheduleViewModel;
  *           blocks in each day column; untimed events appear in an
  *           all-day strip under the day headers.
  *
- * Styling: airy header, pill navigation buttons, hairline grid,
- * accent circle on today, tinted blocks (green = practice, amber = game).
+ * Styling: the page chrome, buttons, palette and fonts come from
+ * {@link UiStyle}, so the calendar matches the account and roster pages. The
+ * grid itself is still painted here: hairline lines, an accent circle on
+ * today, and tinted blocks (green = practice, amber = game). Those two event
+ * tints say what kind of event it is, so they stay local rather than shared.
  *
  * Events come from the View Schedule use case: whenever the visible range
  * changes, or the page is shown again, the view asks the controller for that
@@ -94,29 +98,28 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     // Palette & typography
     // ------------------------------------------------------------------
     private static final Color BG = Color.WHITE;
-    private static final Color INK = new Color(28, 32, 38);
-    private static final Color INK_MUTED = new Color(130, 138, 148);
-    private static final Color HAIRLINE = new Color(233, 236, 240);
-    private static final Color ACCENT = new Color(23, 66, 148);
-    private static final Color ACCENT_SOFT = new Color(23, 66, 148, 14);
+    private static final Color INK = UiStyle.INK;
+    private static final Color INK_MUTED = UiStyle.MUTED;
+    private static final Color HAIRLINE = UiStyle.ROW_RULE;
+    private static final Color ACCENT = UiStyle.ACCENT;
+    private static final Color ACCENT_SOFT = UiStyle.ACCENT_TINT;
 
     private static final Color PRACTICE_BG = new Color(224, 242, 231);
-    private static final Color PRACTICE_FG = new Color(22, 101, 52);
+    private static final Color PRACTICE_FG = UiStyle.SUCCESS;
     private static final Color GAME_BG = new Color(252, 237, 215);
-    private static final Color GAME_FG = new Color(154, 85, 11);
+    private static final Color GAME_FG = UiStyle.AMBER;
 
-    private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 26);
-    private static final Font FONT_WEEKDAY = new Font("Segoe UI", Font.BOLD, 11);
-    private static final Font FONT_DAY = new Font("Segoe UI", Font.PLAIN, 13);
-    private static final Font FONT_CHIP = new Font("Segoe UI", Font.PLAIN, 11);
-    private static final Font FONT_CHIP_BOLD = new Font("Segoe UI", Font.BOLD, 11);
-    private static final Font FONT_BUTTON = new Font("Segoe UI", Font.PLAIN, 13);
+    private static final Font FONT_WEEKDAY = UiStyle.font(Font.BOLD, 12);
+    private static final Font FONT_DAY = UiStyle.font(Font.PLAIN, 13);
+    private static final Font FONT_CHIP = UiStyle.font(Font.PLAIN, 11);
+    private static final Font FONT_CHIP_BOLD = UiStyle.font(Font.BOLD, 11);
 
-    // Week view hour range
+    // Week view hour range. Sizes are design pixels scaled by UiStyle, so the
+    // grid grows with the rest of the page on a large screen.
     private static final int DAY_START_HOUR = 7;   // 7 AM
     private static final int DAY_END_HOUR = 22;    // 10 PM
-    private static final int HOUR_HEIGHT = 56;     // px per hour
-    private static final int TIME_COL_WIDTH = 64;  // px for the hour labels
+    private static final int HOUR_HEIGHT = UiStyle.px(56);     // per hour
+    private static final int TIME_COL_WIDTH = UiStyle.px(64);  // for the hour labels
 
     private ViewMode viewMode = ViewMode.MONTH;
     private YearMonth currentMonth = YearMonth.now();
@@ -125,11 +128,11 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private final Map<LocalDate, List<CalendarEvent>> events = new HashMap<>();
     private Map<String, String> rainRiskFlags = Map.of();
 
-    private final JLabel monthLabel = new JLabel("", SwingConstants.LEFT);
-    private final JLabel statusLabel = new JLabel(" ");
+    private final JLabel monthLabel = UiStyle.label(" ", Font.BOLD, 24, UiStyle.INK);
+    private final MessageBanner statusBanner = new MessageBanner();
     private final JPanel content = new JPanel(new BorderLayout());
-    private JButton monthToggle;
-    private JButton weekToggle;
+    private JToggleButton monthToggle;
+    private JToggleButton weekToggle;
 
     private ViewScheduleController viewScheduleController;
     private ViewScheduleViewModel viewScheduleViewModel;
@@ -142,13 +145,18 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
 
     public CalendarView() {
         setLayout(new BorderLayout());
-        setBackground(BG);
-        setBorder(BorderFactory.createEmptyBorder(24, 32, 24, 32));
+        setBackground(UiStyle.PAGE);
+        setBorder(UiStyle.pad(28, 32, 28, 32));
 
         add(buildHeader(), BorderLayout.NORTH);
 
+        // The grid sits in a white card. The bottom inset keeps the week grid's
+        // white background clear of the card's rounded lower corners.
         content.setOpaque(false);
-        add(content, BorderLayout.CENTER);
+        final JPanel card = new UiStyle.Card(new BorderLayout(), 12);
+        card.setBorder(BorderFactory.createEmptyBorder(1, 1, UiStyle.px(10), 1));
+        card.add(content, BorderLayout.CENTER);
+        add(card, BorderLayout.CENTER);
 
         // Reload whenever the page comes on screen: after logging in, switching
         // users, or coming back from creating an event.
@@ -158,6 +166,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             }
         });
 
+        UiStyle.relayoutWhenShown(this);
         rebuild();
     }
 
@@ -226,9 +235,15 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         }
 
         final String message = viewScheduleViewModel.getMessage();
-        statusLabel.setText(message.isEmpty() ? " " : message);
-        statusLabel.setForeground(viewScheduleViewModel.isError()
-                ? new Color(217, 48, 37) : INK_MUTED);
+        if (message.isEmpty()) {
+            statusBanner.clear();
+        }
+        else if (viewScheduleViewModel.isError()) {
+            statusBanner.showError(message);
+        }
+        else {
+            statusBanner.showInfo(message);
+        }
         if (viewScheduleViewModel.isError()) {
             // Try again on the next redraw instead of keeping a failed range.
             loadedFrom = null;
@@ -261,41 +276,57 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     }
 
     // ------------------------------------------------------------------
-    // Header:  Title            [Month|Week]   [<] [Today] [>]
+    // Header:  Title            [Month|Week]   [<] [Today] [>]   [Export]
+    //          subtitle
+    //          message banner
     // ------------------------------------------------------------------
-    private JPanel buildHeader() {
-        final JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        header.setBorder(BorderFactory.createEmptyBorder(0, 0, 18, 0));
+    private JComponent buildHeader() {
+        final JPanel titles = UiStyle.stack();
+        titles.add(monthLabel);
+        titles.add(UiStyle.gap(4));
+        titles.add(UiStyle.label("Practices and games for your teams. Click an event to open it.",
+                Font.PLAIN, 14, UiStyle.MUTED));
 
-        monthLabel.setFont(FONT_TITLE);
-        monthLabel.setForeground(INK);
-        header.add(monthLabel, BorderLayout.WEST);
+        final JPanel controls = UiStyle.clear(new FlowLayout(FlowLayout.RIGHT, UiStyle.px(10), 0));
 
-        final JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        controls.setOpaque(false);
+        monthToggle = UiStyle.choice("Month");
+        weekToggle = UiStyle.choice("Week");
+        monthToggle.addActionListener(e -> switchView(ViewMode.MONTH));
+        weekToggle.addActionListener(e -> switchView(ViewMode.WEEK));
+        final ButtonGroup modes = new ButtonGroup();
+        modes.add(monthToggle);
+        modes.add(weekToggle);
+        monthToggle.setSelected(viewMode == ViewMode.MONTH);
+        weekToggle.setSelected(viewMode == ViewMode.WEEK);
 
-        monthToggle = pillButton("Month", () -> switchView(ViewMode.MONTH));
-        weekToggle = pillButton("Week", () -> switchView(ViewMode.WEEK));
-        controls.add(monthToggle);
-        controls.add(weekToggle);
-        controls.add(Box.createHorizontalStrut(10));
-        controls.add(pillButton("‹", () -> navigate(-1)));
-        controls.add(pillButton("Today", () -> {
+        // The selected choice turns bold and wider, so both are sized for bold text;
+        // otherwise switching views leaves the old width and cuts the label short.
+        UiStyle.size(monthToggle, 88, 40);
+        UiStyle.size(weekToggle, 88, 40);
+        final JPanel modeRow = UiStyle.clear(new GridLayout(1, 2, UiStyle.px(6), 0));
+        modeRow.add(monthToggle);
+        modeRow.add(weekToggle);
+        controls.add(modeRow);
+        controls.add(UiStyle.hgap(6));
+        controls.add(arrow(navButton("‹", "Previous", () -> navigate(-1))));
+        controls.add(navButton("Today", null, () -> {
             currentMonth = YearMonth.now();
             weekAnchor = LocalDate.now();
             rebuild();
         }));
-        controls.add(pillButton("›", () -> navigate(1)));
-        controls.add(Box.createHorizontalStrut(10));
-        controls.add(pillButton("Export", this::onExport));
+        controls.add(arrow(navButton("›", "Next", () -> navigate(1))));
+        controls.add(UiStyle.hgap(6));
+        controls.add(navButton("Export", "Save the whole schedule as an .ics file", this::onExport));
 
-        header.add(controls, BorderLayout.EAST);
+        final JPanel top = UiStyle.clear(new BorderLayout(UiStyle.px(16), 0));
+        top.add(titles, BorderLayout.CENTER);
+        top.add(controls, BorderLayout.EAST);
 
-        statusLabel.setFont(FONT_DAY);
-        statusLabel.setForeground(INK_MUTED);
-        statusLabel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
-        header.add(statusLabel, BorderLayout.SOUTH);
+        final JPanel header = UiStyle.stack();
+        header.add(top);
+        header.add(UiStyle.gap(16));
+        header.add(statusBanner);
+        header.add(UiStyle.gap(16));
         return header;
     }
 
@@ -366,44 +397,21 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         rebuild();
     }
 
-    /** Flat, rounded, bordered button with hover; selected state = accent fill. */
-    private JButton pillButton(String text, Runnable action) {
-        final JButton b = new JButton(text) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                final Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
-                final boolean selected = isToggleSelected(this);
-                if (selected) {
-                    g2.setColor(ACCENT);
-                } else {
-                    g2.setColor(getModel().isRollover() ? ACCENT_SOFT : BG);
-                }
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
-                if (!selected) {
-                    g2.setColor(HAIRLINE);
-                    g2.setStroke(new BasicStroke(1.2f));
-                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 18, 18);
-                }
-                g2.dispose();
-                setForeground(selected ? Color.WHITE : INK);
-                super.paintComponent(g);
-            }
-        };
-        b.setFont(FONT_BUTTON);
-        b.setForeground(INK);
-        b.setContentAreaFilled(false);
-        b.setFocusPainted(false);
-        b.setBorder(BorderFactory.createEmptyBorder(7, 16, 7, 16));
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.addActionListener(e -> action.run());
-        return b;
+    /** A secondary header button; the tooltip doubles as the name a screen reader reads. */
+    private static JButton navButton(String text, String description, Runnable action) {
+        final JButton button = UiStyle.secondaryButton(text);
+        if (description != null) {
+            button.setToolTipText(description);
+            button.getAccessibleContext().setAccessibleName(description);
+        }
+        button.addActionListener(e -> action.run());
+        return button;
     }
 
-    private boolean isToggleSelected(JButton b) {
-        return (b == monthToggle && viewMode == ViewMode.MONTH)
-                || (b == weekToggle && viewMode == ViewMode.WEEK);
+    /** The arrow glyphs are tiny at the button text size, so they get a larger one. */
+    private static JButton arrow(JButton button) {
+        button.setFont(UiStyle.font(Font.BOLD, 18));
+        return button;
     }
 
     // ------------------------------------------------------------------
@@ -486,14 +494,16 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     // MONTH VIEW
     // ==================================================================
     private JPanel buildMonthGrid() {
+        // Transparent so the card's white and rounded corners show through. The
+        // outer edge has no lines of its own; the card's outline is the edge.
         final JPanel grid = new JPanel(new GridLayout(0, 7, 0, 0));
-        grid.setBackground(BG);
-        grid.setBorder(BorderFactory.createMatteBorder(1, 1, 0, 0, HAIRLINE));
+        grid.setOpaque(false);
 
         final DayOfWeek[] week = {
                 DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
                 DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY};
-        for (DayOfWeek dow : week) {
+        for (int col = 0; col < week.length; col++) {
+            final DayOfWeek dow = week[col];
             final JLabel label = new JLabel(
                     dow.getDisplayName(TextStyle.SHORT, Locale.getDefault())
                             .toUpperCase(Locale.getDefault()),
@@ -501,38 +511,36 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             label.setFont(FONT_WEEKDAY);
             label.setForeground(INK_MUTED);
             label.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 1, HAIRLINE),
-                    BorderFactory.createEmptyBorder(10, 0, 10, 0)));
+                    BorderFactory.createMatteBorder(0, 0, 1, col < 6 ? 1 : 0, UiStyle.BORDER),
+                    UiStyle.pad(12, 0, 12, 0)));
             grid.add(label);
         }
 
         LocalDate cursor = startOfWeek(currentMonth.atDay(1));
         for (int i = 0; i < 42; i++) {
-            grid.add(buildDayCell(cursor));
+            grid.add(buildDayCell(cursor, i % 7 < 6, i < 35));
             cursor = cursor.plusDays(1);
         }
         return grid;
     }
 
-    private JPanel buildDayCell(LocalDate date) {
+    private JPanel buildDayCell(LocalDate date, boolean ruleRight, boolean ruleBelow) {
         final boolean inMonth = YearMonth.from(date).equals(currentMonth);
         final boolean isToday = date.equals(LocalDate.now());
 
         final JPanel cell = new JPanel();
         cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
-        cell.setBackground(BG);
+        cell.setOpaque(false);
         cell.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 1, HAIRLINE),
-                BorderFactory.createEmptyBorder(8, 8, 8, 8)));
+                BorderFactory.createMatteBorder(0, 0, ruleBelow ? 1 : 0, ruleRight ? 1 : 0, HAIRLINE),
+                UiStyle.pad(8, 8, 8, 8)));
 
         final JLabel dayNumber = new JLabel(String.valueOf(date.getDayOfMonth()),
                 SwingConstants.CENTER) {
             @Override
             protected void paintComponent(Graphics g) {
                 if (isToday) {
-                    final Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                            RenderingHints.VALUE_ANTIALIAS_ON);
+                    final Graphics2D g2 = UiStyle.smooth(g);
                     g2.setColor(ACCENT);
                     final int d = Math.min(getWidth(), getHeight());
                     g2.fillOval((getWidth() - d) / 2, (getHeight() - d) / 2, d, d);
@@ -543,17 +551,17 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         };
         dayNumber.setFont(isToday ? FONT_DAY.deriveFont(Font.BOLD) : FONT_DAY);
         dayNumber.setForeground(isToday ? Color.WHITE : inMonth ? INK : INK_MUTED);
-        dayNumber.setPreferredSize(new Dimension(26, 26));
-        dayNumber.setMaximumSize(new Dimension(26, 26));
+        dayNumber.setPreferredSize(new Dimension(UiStyle.px(26), UiStyle.px(26)));
+        dayNumber.setMaximumSize(new Dimension(UiStyle.px(26), UiStyle.px(26)));
         dayNumber.setAlignmentX(Component.LEFT_ALIGNMENT);
         cell.add(dayNumber);
 
         final List<CalendarEvent> dayEvents = events.get(date);
         if (dayEvents != null) {
-            cell.add(Box.createVerticalStrut(6));
+            cell.add(UiStyle.gap(6));
             for (CalendarEvent ev : dayEvents) {
                 cell.add(eventPill(ev));
-                cell.add(Box.createVerticalStrut(3));
+                cell.add(UiStyle.gap(3));
             }
         }
 
@@ -578,18 +586,17 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final JLabel pill = new JLabel(eventTitle(ev)) {
             @Override
             protected void paintComponent(Graphics g) {
-                final Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
+                final Graphics2D g2 = UiStyle.smooth(g);
                 g2.setColor(bg);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                final int arc = UiStyle.px(12);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
                 g2.dispose();
                 super.paintComponent(g);
             }
         };
         pill.setFont(FONT_CHIP);
         pill.setForeground(fg);
-        pill.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+        pill.setBorder(UiStyle.pad(3, 8, 3, 8));
         pill.setAlignmentX(Component.LEFT_ALIGNMENT);
         pill.setToolTipText(eventTitle(ev));
         if (ev.eventId != null) {
@@ -617,8 +624,9 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
         final JScrollPane scroll = new JScrollPane(grid,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(BorderFactory.createMatteBorder(1, 1, 1, 1, HAIRLINE));
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        scroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UiStyle.BORDER));
+        scroll.getViewport().setBackground(BG);
+        scroll.getVerticalScrollBar().setUnitIncrement(UiStyle.px(16));
         wrapper.add(scroll, BorderLayout.CENTER);
 
         // Scroll so the morning hours are visible but not wasted space.
@@ -631,6 +639,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
     private JPanel buildWeekHeader(LocalDate weekStart) {
         final JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
+        header.setBorder(UiStyle.pad(12, 0, 0, 0));
 
         // Spacer over the time column
         final JPanel spacer = new JPanel();
@@ -647,7 +656,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             final JPanel col = new JPanel();
             col.setOpaque(false);
             col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
-            col.setBorder(BorderFactory.createEmptyBorder(0, 6, 8, 6));
+            col.setBorder(UiStyle.pad(0, 6, 8, 6));
 
             final JLabel dow = new JLabel(date.getDayOfWeek()
                     .getDisplayName(TextStyle.SHORT, Locale.getDefault())
@@ -661,9 +670,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                 @Override
                 protected void paintComponent(Graphics g) {
                     if (isToday) {
-                        final Graphics2D g2 = (Graphics2D) g.create();
-                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                                RenderingHints.VALUE_ANTIALIAS_ON);
+                        final Graphics2D g2 = UiStyle.smooth(g);
                         g2.setColor(ACCENT);
                         final int d = Math.min(getWidth(), getHeight());
                         g2.fillOval((getWidth() - d) / 2, (getHeight() - d) / 2, d, d);
@@ -672,14 +679,14 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                     super.paintComponent(g);
                 }
             };
-            num.setFont(new Font("Segoe UI", isToday ? Font.BOLD : Font.PLAIN, 18));
+            num.setFont(UiStyle.font(isToday ? Font.BOLD : Font.PLAIN, 18));
             num.setForeground(isToday ? Color.WHITE : INK);
-            num.setPreferredSize(new Dimension(32, 32));
-            num.setMaximumSize(new Dimension(32, 32));
+            num.setPreferredSize(new Dimension(UiStyle.px(32), UiStyle.px(32)));
+            num.setMaximumSize(new Dimension(UiStyle.px(32), UiStyle.px(32)));
             num.setAlignmentX(Component.CENTER_ALIGNMENT);
 
             col.add(dow);
-            col.add(Box.createVerticalStrut(4));
+            col.add(UiStyle.gap(4));
             col.add(num);
 
             // All-day / untimed events as pills under the date
@@ -687,7 +694,7 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             if (dayEvents != null) {
                 for (CalendarEvent ev : dayEvents) {
                     if (ev.start == null) {
-                        col.add(Box.createVerticalStrut(4));
+                        col.add(UiStyle.gap(4));
                         final JLabel pill = eventPill(ev);
                         pill.setAlignmentX(Component.CENTER_ALIGNMENT);
                         col.add(pill);
@@ -748,15 +755,21 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             super.paintComponent(g);
             blockBounds.clear();
             blockEvents.clear();
-            final Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
-                    RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            final Graphics2D g2 = UiStyle.smooth(g);
 
             final int w = getWidth();
             final int h = getHeight();
             final double colW = (w - TIME_COL_WIDTH) / 7.0;
+
+            // Wash behind today first: the shared tint is opaque, so the lines
+            // are drawn over it rather than hidden by it.
+            for (int i = 0; i < 7; i++) {
+                if (weekStart.plusDays(i).equals(LocalDate.now())) {
+                    final int x = TIME_COL_WIDTH + (int) Math.round(i * colW);
+                    g2.setColor(ACCENT_SOFT);
+                    g2.fillRect(x, 0, (int) colW, h);
+                }
+            }
 
             // Hour lines + labels
             g2.setFont(FONT_CHIP);
@@ -767,22 +780,15 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                 g2.setColor(INK_MUTED);
                 final String label = formatHour(hour);
                 final FontMetrics fm = g2.getFontMetrics();
-                g2.drawString(label, TIME_COL_WIDTH - fm.stringWidth(label) - 10,
-                        y + fm.getAscent() + 2);
+                g2.drawString(label, TIME_COL_WIDTH - fm.stringWidth(label) - UiStyle.px(10),
+                        y + fm.getAscent() + UiStyle.px(2));
             }
 
-            // Day column separators; soft wash behind today
-            for (int i = 0; i <= 7; i++) {
+            // Day column separators. The last one would sit on the card's edge.
+            for (int i = 0; i < 7; i++) {
                 final int x = TIME_COL_WIDTH + (int) Math.round(i * colW);
                 g2.setColor(HAIRLINE);
                 g2.drawLine(x, 0, x, h);
-            }
-            for (int i = 0; i < 7; i++) {
-                if (weekStart.plusDays(i).equals(LocalDate.now())) {
-                    final int x = TIME_COL_WIDTH + (int) Math.round(i * colW);
-                    g2.setColor(ACCENT_SOFT);
-                    g2.fillRect(x, 0, (int) colW, h);
-                }
             }
 
             // Timed event blocks
@@ -810,10 +816,11 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
                             .between(weekStart, today);
                     final int x = TIME_COL_WIDTH + (int) Math.round(i * colW);
                     final int y = timeToY(now);
-                    g2.setColor(new Color(217, 48, 37));
-                    g2.setStroke(new BasicStroke(2f));
+                    final int dot = UiStyle.px(8);
+                    g2.setColor(UiStyle.DANGER);
+                    g2.setStroke(new BasicStroke(2f * UiStyle.SCALE));
                     g2.drawLine(x, y, x + (int) colW, y);
-                    g2.fillOval(x - 4, y - 4, 8, 8);
+                    g2.fillOval(x - dot / 2, y - dot / 2, dot, dot);
                 }
             }
             g2.dispose();
@@ -823,30 +830,35 @@ public class CalendarView extends JPanel implements PropertyChangeListener {
             final LocalTime start = ev.start;
             final LocalTime end = ev.end != null ? ev.end : start.plusHours(1);
 
+            final int inset = UiStyle.px(2);
             final int y1 = timeToY(start);
-            final int y2 = Math.max(timeToY(end), y1 + 22);
-            final int x = colX + 4;
-            final int wdt = colW - 8;
+            final int y2 = Math.max(timeToY(end), y1 + UiStyle.px(22));
+            final int x = colX + UiStyle.px(4);
+            final int wdt = colW - UiStyle.px(8);
+            final int arc = UiStyle.px(10);
 
             final Color bg = ev.isGame ? GAME_BG : PRACTICE_BG;
             final Color fg = ev.isGame ? GAME_FG : PRACTICE_FG;
 
-            blockBounds.add(new Rectangle(x, y1 + 2, wdt, y2 - y1 - 4));
+            final int top = y1 + inset;
+            final int height = y2 - y1 - 2 * inset;
+            blockBounds.add(new Rectangle(x, top, wdt, height));
             blockEvents.add(ev);
 
+            final int bar = UiStyle.px(3);
             g2.setColor(bg);
-            g2.fillRoundRect(x, y1 + 2, wdt, y2 - y1 - 4, 10, 10);
+            g2.fillRoundRect(x, top, wdt, height, arc, arc);
             g2.setColor(fg);
-            g2.fillRoundRect(x, y1 + 2, 3, y2 - y1 - 4, 3, 3); // left accent bar
+            g2.fillRoundRect(x, top, bar, height, bar, bar); // left accent bar
 
             // Title + time, clipped to the block
             final java.awt.Shape oldClip = g2.getClip();
-            g2.clipRect(x, y1 + 2, wdt, y2 - y1 - 4);
+            g2.clipRect(x, top, wdt, height);
             g2.setColor(fg);
             g2.setFont(FONT_CHIP_BOLD);
-            g2.drawString(eventTitle(ev), x + 10, y1 + 16);
+            g2.drawString(eventTitle(ev), x + UiStyle.px(10), y1 + UiStyle.px(16));
             g2.setFont(FONT_CHIP);
-            g2.drawString(formatRange(start, end), x + 10, y1 + 30);
+            g2.drawString(formatRange(start, end), x + UiStyle.px(10), y1 + UiStyle.px(30));
             g2.setClip(oldClip);
         }
 

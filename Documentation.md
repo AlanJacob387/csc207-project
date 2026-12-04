@@ -30,18 +30,18 @@ Clean Architecture, one package per layer:
 With every real dependency drawn in, one diagram was too crowded to read, so it is split in two:
 
 1. **Layers and the dependency rule.** Package level. Shows every dependency that crosses a layer boundary.
-2. **Dependencies inside the outer layers.** Class level. Shows which views and adapters reach sideways to the shared `Session` and `ViewManagerModel`, the two presenters that reach into the login slice's view model, and where the announcements page couples to use case output data.
+2. **Dependencies inside the outer layers.** Class level. Shows which views and adapters reach sideways to the shared `Session` and `ViewManagerModel`, the two presenters that reach into the login slice's view model, and which views and view models are coupled to use case output data.
 
 #### 1. Layers and the dependency rule
 
-Solid arrows mean "uses" (imports) and dotted arrows mean "implements". Both are dependencies. Every arrow points inward. Arrows that skip a layer, or that reach use case output data from outside the presenter, are labelled. The two that couple the announcements page to `ViewAnnouncementsOutputData` are marked FLAGGED.
+Solid arrows mean "uses" (imports) and dotted arrows mean "implements". Both are dependencies. Every arrow points inward. Arrows that skip a layer, or that reach use case output data from outside the presenter, are labelled. The ones that couple views and view models to use case output data are marked FLAGGED.
 
 ```mermaid
 graph TD
     subgraph INFRA["Infrastructure (frameworks and drivers)"]
-        APP["app/<br/>AppBuilder, Main"]
-        VIEW["view/<br/>Swing pages and dialogs"]
-        DA["data_access/<br/>FileAppDataAccessObject, InMemoryUserDataAccessObject,<br/>FileScheduleWriter, EntityJsonMapper, OpenMeteoWeatherGateway"]
+        APP["app/<br/>AppBuilder, Main, DemoDataSeeder"]
+        VIEW["view/<br/>Swing pages, dialogs and shared widgets"]
+        DA["data_access/<br/>AppDataStore, FileAppDataAccessObject, SupabaseAppDataAccessObject,<br/>PostgrestClient, DatabaseConfig, DatabaseSettingsGateway, EntityJsonMapper,<br/>EventChangeNotifications, InMemoryUserDataAccessObject,<br/>FileScheduleWriter, OpenMeteoWeatherGateway"]
     end
 
     subgraph IA["Interface adapter"]
@@ -54,13 +54,14 @@ graph TD
         INB["use_case/{name}/<br/>InputBoundary, InputData"]
         INT["use_case/{name}/<br/>Interactor"]
         OUTB["use_case/{name}/<br/>OutputBoundary, OutputData"]
-        DAI["use_case/{name}/<br/>DataAccessInterface<br/>(export also: ScheduleFileWriter, ScheduleWriteException)"]
+        DAI["use_case/{name}/<br/>DataAccessInterface<br/>(export also: ScheduleFileWriter, ScheduleWriteException;<br/>weather: EventWeatherGateway, WeatherForecast)"]
         CU["use_case/current_user/<br/>CurrentUserInterface"]
+        ACC["use_case/accounts/<br/>AccountRefusalText, DuplicateUsernameException,<br/>CreateAccount and GetAccount data-access interfaces"]
         ICS["use_case/export_schedule/<br/>IcsCalendarFormatter"]
     end
 
     subgraph ENT["Entity"]
-        E["entity/<br/>User, Role, Team, Event,<br/>AttendanceRecord, Announcement, UserFactory"]
+        E["entity/<br/>User, Role, Team, Event, AttendanceRecord, Announcement,<br/>AbsenceNotice, EventNotification, ParentPlayerLink,<br/>AccountRules, InvalidAccountException, PasswordHasher, UserFactory"]
     end
 
     APP --> VIEW
@@ -69,57 +70,68 @@ graph TD
     APP --> SHARED
     APP --> DA
     APP --> INT
-    APP -- "Role, Team, User, UserFactory (demo seed)" --> E
+    APP -- "AppBuilder: Role, Team, User, UserFactory (hosted demo seed). DemoDataSeeder: AbsenceNotice, Announcement, Event, ParentPlayerLink, Role, Team, User" --> E
+    APP -- "AppBuilder catches DuplicateUsernameException" --> ACC
 
     VIEW --> CTRL
     VIEW --> PRES
-    VIEW -- "ViewManager, ChangePasswordView, AnnouncementsView" --> SHARED
-    VIEW -- "Role: AppShell, SignupView, AnnouncementsView" --> E
-    VIEW -- "FLAGGED: AnnouncementsView reads ViewAnnouncementsOutputData, skips adapters" --> OUTB
+    VIEW -- "Session: eight views. ViewManagerModel: ViewManager" --> SHARED
+    VIEW -- "Role or AccountRules: nine views" --> E
+    VIEW -- "FLAGGED: eight views import OutputData types, and EventWeatherPanel also WeatherForecast, skipping the adapters" --> OUTB
 
     CTRL --> INB
+    CTRL -- "seven controllers take the concrete Session" --> SHARED
+    CTRL -- "weather controllers only: build their own Interactor on a SwingWorker" --> INT
+    CTRL -- "weather controllers only: CurrentUserInterface" --> CU
+    CTRL -- "weather controllers only: data-access interface, EventWeatherGateway" --> DAI
+    CTRL -- "weather controllers only: a private Result class receives the interactor's output" --> OUTB
     PRES -- "presenters read OutputData" --> OUTB
-    PRES -- "FLAGGED: ViewAnnouncementsViewModel holds ViewAnnouncementsOutputData types" --> OUTB
+    PRES -- "FLAGGED: nine view models hold OutputData types" --> OUTB
+    PRES -- "login, signup and logout presenters: ViewManagerModel" --> SHARED
+    PRES -- "SignupViewModel uses Role" --> E
     SHARED -- "Session uses Role, User" --> E
 
     INT --> OUTB
     INT --> DAI
     INT --> CU
     INT --> E
-    DAI -- "Event (all seven L1 interfaces), User (login, signup, change_password), Announcement, Team, User (both announcement interfaces)" --> E
+    INT -- "signup, change_password, manage_users" --> ACC
+    DAI -- "Event (all seven L1 interfaces) and the entities each other slice reads or writes" --> E
+    DAI -- "signup and manage_users interfaces extend the accounts interfaces" --> ACC
     INT -- "ExportScheduleInteractor calls format()" --> ICS
     ICS -- Event --> E
-    CU -- User --> E
+    CU -- "Role, User" --> E
 
     DA --> E
-    DA -- "FileScheduleWriter throws ScheduleWriteException" --> DAI
+    DA -- "FileScheduleWriter throws ScheduleWriteException. OpenMeteoWeatherGateway builds WeatherForecast" --> DAI
+    DA -- "the stores throw DuplicateUsernameException" --> ACC
 
     INT -. implements InputBoundary .-> INB
-    DA -. implements .-> DAI
+    DA -. "AppDataStore extends 25 slice interfaces, which both stores implement; four other classes implement one or more each" .-> DAI
     PRES -. implements .-> OUTB
+    CTRL -. "weather controllers only: Result implements OutputBoundary" .-> OUTB
     SHARED -. Session implements .-> CU
 ```
 
 #### 2. Dependencies inside the outer layers
 
-These arrows stay inside the outer two layers or point inward from them, so they do not break the dependency rule. They are drawn separately so diagram 1 stays readable.
+These arrows stay inside the outer two layers or point inward from them, so they do not break the dependency rule. They are drawn separately so diagram 1 stays readable. Views and adapters that share the same dependency are grouped in one box.
 
 ```mermaid
 graph LR
     subgraph VIEWS["view/"]
         VM_V["ViewManager"]
-        CPV["ChangePasswordView"]
-        AV["AnnouncementsView"]
+        SV["Take the concrete Session:<br/>AbsenceNoticesView, AnnouncementsView, ChangePasswordView,<br/>EventWeatherPanel, ManageUsersView, ParentLinksView,<br/>RainRiskPanel, RosterView"]
+        ODV["Import use case output data<br/>(EventWeatherPanel also WeatherForecast):<br/>AbsenceNoticesView, AnnouncementsView, EventWeatherPanel,<br/>ManageUsersView, NotificationsView, ParentLinksView,<br/>RainRiskPanel, RosterView"]
     end
 
     subgraph ADAPTERS["interface_adapter/{name}/"]
-        VAVM["ViewAnnouncementsViewModel"]
         LVM["LoginViewModel (login slice)"]
         LP["LoginPresenter"]
         SP["SignupPresenter"]
         LOP["LogoutPresenter"]
-        PAC["PostAnnouncementController"]
-        VAC["ViewAnnouncementsController"]
+        SC["Take the concrete Session:<br/>PostAnnouncementController, ViewAnnouncementsController,<br/>CreateTeamController, AssignCoachController, AddPlayerController,<br/>RemovePlayerController, ViewRosterController"]
+        ODVM["Hold use case output data:<br/>FlagRainRiskViewModel, LinkParentToPlayerViewModel, ManageUsersViewModel,<br/>SubmitAbsenceNoticeViewModel, ViewAbsenceNoticesViewModel,<br/>ViewAnnouncementsViewModel, ViewEventWeatherViewModel,<br/>ViewNotificationsViewModel, ViewRosterViewModel"]
     end
 
     subgraph SHAREDPKG["interface_adapter/"]
@@ -127,8 +139,8 @@ graph LR
         S["Session (concrete class)"]
     end
 
-    subgraph UCPKG["use_case/view_announcements/"]
-        VAOD["ViewAnnouncementsOutputData<br/>AnnouncementData, TeamData"]
+    subgraph UCPKG["use_case/{name}/"]
+        OD["OutputData and its nested types"]
     end
 
     VM_V -- listens for page changes --> VMM
@@ -137,25 +149,23 @@ graph LR
     LOP -- setState LOGIN --> VMM
     SP -- "cross-slice: writes welcome message" --> LVM
     LOP -- "cross-slice: clears it, or writes an error" --> LVM
-    CPV --> S
-    AV --> S
-    PAC -- reads username --> S
-    VAC -- reads username --> S
-    AV --> VAVM
-    VAVM -- "FLAGGED: stores and returns output data types" --> VAOD
-    AV -- "FLAGGED: imports AnnouncementData, TeamData" --> VAOD
+    SV --> S
+    SC -- reads username --> S
+    ODVM -- "FLAGGED: stores and returns output data types" --> OD
+    ODV -- "FLAGGED: imports output data types" --> OD
 ```
 
 What the two diagrams show:
 
-- **`use_case` has no outward arrows.** An interactor only knows its own boundaries, its own data-access interface, the `CurrentUserInterface` port and the entities. The data-access interfaces and the port also depend on entities (`Event` for every L1 interface, `User` for the port), which still points inward.
-- **Data access is inverted.** Each interactor calls its slice's `...DataAccessInterface`, which lives in `use_case/<name>/`. `FileAppDataAccessObject` implements all of them, so the dependency runs from `data_access` into `use_case`, not the other way round. `FileScheduleWriter` does the same for the export slice's `ScheduleFileWriter`.
+- **`use_case` has no outward arrows.** An interactor only knows its own boundaries, its own data-access interface, the `CurrentUserInterface` port, the shared `use_case/accounts` types and the entities. Two slices depend on another slice inside the layer: `flag_rain_risk` uses `EventWeatherGateway` and `WeatherForecast` from `view_event_weather`, and `signup`, `change_password` and `manage_users` use `use_case/accounts`. Both still point inward.
+- **Data access is inverted, through one wiring interface.** Each interactor calls its slice's `...DataAccessInterface`, which lives in `use_case/<name>/`. `AppDataStore` in `data_access` extends 25 of those interfaces, and the two stores, `FileAppDataAccessObject` (local JSON file) and `SupabaseAppDataAccessObject` (hosted Postgres over `PostgrestClient`), implement `AppDataStore`. Several L1 methods are default methods on `AppDataStore` rather than code in either store: `getTeamIdsForMember` (the membership rule), `canManageEvent` (the coach check), `getEventsForTeams`, `getTeamName`, `getCoachUsername` and `updateEvent`. The hosted store uses those defaults. The local file overrides them so they answer under its lock. The other implementers are `InMemoryUserDataAccessObject` (the five account interfaces, for tests), `DatabaseSettingsGateway` (`database_settings`), `FileScheduleWriter` (`ScheduleFileWriter`) and `OpenMeteoWeatherGateway` (`EventWeatherGateway`).
 - **The boundaries are implemented across layers.** Every interactor implements its slice's `InputBoundary`, which the controller calls (it also reads the `InputData`). Interactors call `OutputBoundary` interfaces that presenters implement, and `CurrentUserInterface`, which `Session` implements. `OutputData` classes are not implemented by anything: interactors create them and presenters read them.
-- **Views reach past the slice adapters in three ways.** `ViewManager` listens to `ViewManagerModel`. `ChangePasswordView` and `AnnouncementsView` take the concrete `Session`. `AppShell`, `SignupView` and `AnnouncementsView` import `entity.Role`. All of these point inward, so the rule holds, but they skip a layer.
-- **The announcements page is coupled to use case output data (flagged).** The coupling starts in `ViewAnnouncementsViewModel` (L5), which stores and returns `ViewAnnouncementsOutputData.AnnouncementData` and `TeamData` instead of its own types. Because of that, `AnnouncementsView` imports those `use_case` classes too. They are the only view model and the only view that import anything from `use_case`. The other view models expose plain values or their own nested classes, such as `ViewScheduleViewModel.Entry`. Neither arrow breaks the inward rule, but the page now changes whenever the use case's output format does.
-- **`data_access` also uses a use case class.** Besides implementing `ScheduleFileWriter`, `FileScheduleWriter` throws `ScheduleWriteException`, which is defined in `use_case/export_schedule`.
-- **Some adapters use the shared state directly.** The login, signup and logout presenters set `ViewManagerModel` to change pages. `SignupPresenter` and `LogoutPresenter` also import `interface_adapter.login.LoginViewModel`, because both send the user back to the login page with a message or a cleared form. These are the only adapter-to-adapter dependencies between slices in the project; every other adapter imports only its own slice's classes plus the shared `Session` or `ViewManagerModel`. The two announcement controllers take the concrete `Session` and read the username themselves, instead of the interactor reading it through `CurrentUserInterface`.
-- **`app` knows everything.** `AppBuilder` creates the concrete classes, passes them in through constructors, and uses `Role`, `Team`, `User` and `UserFactory` to seed the demo data.
+- **Views reach past the slice adapters in three ways.** `ViewManager` listens to `ViewManagerModel`. Eight views take the concrete `Session`. Nine views import `entity.Role` or `entity.AccountRules`. All of these point inward, so the rule holds, but they skip a layer.
+- **Many L3, L4 and L5 pages are coupled to use case output data (flagged).** Nine view models store and return `...OutputData` types, or types nested in them, instead of their own. Because of that, eight views import those `use_case` classes too, and `EventWeatherPanel` also imports `WeatherForecast` from `use_case/view_event_weather`. Neither arrow breaks the inward rule, but each of those pages changes whenever its use case's output format does. No L1 view or view model imports anything from `use_case`. They expose plain values or their own nested classes, such as `ViewScheduleViewModel.Entry`.
+- **`data_access` also uses use case classes that are not interfaces.** `FileScheduleWriter` throws `ScheduleWriteException` from `use_case/export_schedule`, `OpenMeteoWeatherGateway` builds `WeatherForecast` objects from `use_case/view_event_weather`, and the stores throw `DuplicateUsernameException` from `use_case/accounts`.
+- **Some adapters use the shared state directly.** The login, signup and logout presenters set `ViewManagerModel` to change pages. `SignupPresenter` and `LogoutPresenter` also import `interface_adapter.login.LoginViewModel`, because both send the user back to the login page with a message or a cleared form. These are the only adapter-to-adapter dependencies between slices. Seven controllers (the two announcement controllers and the five roster controllers) take the concrete `Session` and read the username themselves, instead of the interactor reading it through `CurrentUserInterface`.
+- **The two weather controllers build their own use case objects.** `ViewEventWeatherController` and `FlagRainRiskController` receive the store, the `EventWeatherGateway`, the view model and the `CurrentUserInterface`. On each request they start a `SwingWorker`, so the forecast call runs off the Swing thread. In the background it creates the interactor with the controller's own private `Result` class as its output boundary. `Result` implements the slice's `OutputBoundary` and only records the output data or the error. When the worker finishes, `done()` runs on the Swing thread, creates the presenter and hands it the recorded result, unless a newer request or a different user has taken over in the meantime.
+- **`app` knows everything.** `AppBuilder` creates the concrete classes, passes them in through constructors, and uses `Role`, `Team`, `User` and `UserFactory` to seed a hosted store. `DemoDataSeeder` builds the local presentation dataset from the entities directly.
 
 ### Package map
 
@@ -163,12 +173,13 @@ Every source package under `src/main/java`. Tests under `src/test/java` mirror t
 
 | Package | Layer | Lane | What is in it |
 |---|---|---|---|
-| `entity` | Entity | L4 | `User`, `Role`, `Team`, `Event`, `AttendanceRecord`, `Announcement`, `UserFactory`. No imports from the rest of the project. |
-| `use_case/current_user` | Use case | L3 | `CurrentUserInterface`, the "who is signed in" port that every interactor reads instead of asking the view. |
+| `entity` | Entity | L4 | `User`, `Role`, `Team`, `Event`, `AttendanceRecord`, `Announcement`, `AbsenceNotice`, `EventNotification`, `ParentPlayerLink`, `AccountRules`, `InvalidAccountException`, `PasswordHasher`, `UserFactory`. No imports from the rest of the project. |
+| `use_case/current_user` | Use case | L3 | `CurrentUserInterface`, the "who is signed in" port that interactors read instead of asking the view. |
+| `use_case/accounts` | Use case | L3 | Types shared by the account slices: `AccountRefusalText`, `DuplicateUsernameException`, `CreateAccountDataAccessInterface`, `GetAccountDataAccessInterface`. |
 | `interface_adapter` | Interface adapter | L3 | `Session` (implements `CurrentUserInterface`) and `ViewManagerModel` (name of the page that should be showing). |
-| `view` | Infrastructure | shared | Swing UI. L1: `CalendarView`, `CreateEventView`, `EventDetailsView` (modal dialog), `EventsListView`. L3: `LoginView`, `SignupView`, `ChangePasswordView`, `ViewManager`, `BackgroundImage`. L4: `AppShell`. L5: `AnnouncementsView`. |
-| `data_access` | Infrastructure | shared | `FileAppDataAccessObject` (the JSON store, implements every slice's data-access interface), `EntityJsonMapper` (on-disk format), `InMemoryUserDataAccessObject` (test fake for the account slices), `FileScheduleWriter` (L1, writes the exported `.ics`), `OpenMeteoWeatherGateway` (L5, weather API). |
-| `app` | Infrastructure | L1 | `AppBuilder` (creates and connects everything) and `Main` (lists the views and use cases, then shows the window). |
+| `view` | Infrastructure | shared | Swing UI. L1: `CalendarView`, `CreateEventView`, `EventDetailsView` (modal dialog), `EventsListView`. L3: `LoginView`, `SignupView`, `DatabaseSettingsView`, `ChangePasswordView`, `ManageUsersView`, `ViewManager`, `BackgroundImage`. L4: `AppShell`, `RosterView`. L5: `AnnouncementsView`, `NotificationsView`, `AbsenceNoticesView`, `ParentLinksView`, `EventWeatherPanel` (inside the details dialog), `RainRiskPanel` (the Weather page). Shared look and widgets: `UiStyle`, `MessageBanner`, `CourtSidePanel`, `BrandMark`, `LineIcon`, `InitialsAvatar`, `RoleBadge`. |
+| `data_access` | Infrastructure | shared | `AppDataStore` (the interface the wiring holds), `FileAppDataAccessObject` (local JSON store), `SupabaseAppDataAccessObject` and `PostgrestClient` (hosted Postgres over its REST API), `DatabaseConfig` and `DatabaseSettingsGateway` (where the connection comes from), `EntityJsonMapper` (record format), `EventChangeNotifications` (L5, builds the notification for an event change), `InMemoryUserDataAccessObject` (test fake for the account slices), `FileScheduleWriter` (L1, writes the exported `.ics`), `OpenMeteoWeatherGateway` (L5, weather API). |
+| `app` | Infrastructure | L1 | `AppBuilder` (creates and connects everything), `Main` (lists the views and use cases, then shows the window) and `DemoDataSeeder` (L5, the presentation dataset for an empty local store). |
 
 Each slice is a pair of packages with the same name:
 
@@ -178,6 +189,8 @@ Each slice is a pair of packages with the same name:
 | `signup` | L3 | Interactor, boundaries, input/output data, `SignupUserDataAccessInterface` | Controller, Presenter (navigates back to login), ViewModel |
 | `logout` | L3 | Interactor, boundaries, output data. No input data and no data-access interface; it only clears `CurrentUserInterface` | Controller, Presenter (navigates to login). No view model |
 | `change_password` | L3 | Interactor, boundaries, input/output data, `ChangePasswordUserDataAccessInterface` | Controller, Presenter, ViewModel |
+| `manage_users` | L3 | Five interactors (list, create, change role, deactivate, reactivate), each with its input boundary and, except list, its input data. One shared output boundary and output data, `AdminPolicy`, `AccountListReport`, `ManageUsersDataAccessInterface`, `CreateUserDataAccessInterface` | Five controllers, one Presenter, one ViewModel |
+| `database_settings` | L3 | Interactor, boundaries, input/output data, `DatabaseSettingsDataAccessInterface` (implemented by `DatabaseSettingsGateway`) | Controller, Presenter, ViewModel |
 | `create_event` | L1 | Interactor, boundaries, input/output data, `CreateEventDataAccessInterface` | Controller, Presenter, ViewModel |
 | `view_schedule` | L1 | Interactor, boundaries, input/output data, `ViewScheduleDataAccessInterface` (read only) | Controller, Presenter, ViewModel |
 | `view_event_details` | L1 | Interactor, boundaries, input/output data, `ViewEventDetailsDataAccessInterface` (read only) | Controller, Presenter, ViewModel |
@@ -185,34 +198,59 @@ Each slice is a pair of packages with the same name:
 | `cancel_event` | L1 | Interactor, boundaries, input/output data, `CancelEventDataAccessInterface` | Controller, Presenter, ViewModel |
 | `browse_events` | L1 | Interactor, boundaries, input/output data, `BrowseEventsDataAccessInterface` (read only) | Controller, Presenter, ViewModel |
 | `export_schedule` | L1 | Interactor, boundaries, input/output data, `ExportScheduleDataAccessInterface` (read), `ScheduleFileWriter` gateway (write), `ScheduleWriteException`, `IcsCalendarFormatter` | Controller, Presenter, ViewModel |
+| `create_team` | L4 | Interactor, boundaries, input/output data, `CreateTeamDataAccessInterface` | Controller, Presenter, ViewModel |
+| `assign_coach` | L4 | Interactor, boundaries, input/output data, `AssignCoachDataAccessInterface` | Controller, Presenter, ViewModel |
+| `add_player` | L4 | Interactor, boundaries, input/output data, `AddPlayerDataAccessInterface` | Controller, Presenter, ViewModel |
+| `remove_player` | L4 | Interactor, boundaries, input/output data, `RemovePlayerDataAccessInterface` | Controller, Presenter, ViewModel |
+| `view_roster` | L4 | Interactor, boundaries, input/output data, `ViewRosterDataAccessInterface` (read only) | Controller, Presenter, ViewModel |
+| `link_parent_to_player` | L5 (the L4 bridge, see section 8) | Interactor, boundaries, input/output data, `LinkParentToPlayerDataAccessInterface` | Controller, Presenter, ViewModel |
 | `post_announcement` | L5 | Interactor, boundaries, input/output data, `PostAnnouncementDataAccessInterface` | Controller, Presenter, ViewModel |
 | `view_announcements` | L5 | Interactor, boundaries, input/output data, `ViewAnnouncementsDataAccessInterface` | Controller, Presenter, ViewModel |
+| `view_notifications` | L5 | Interactor, boundaries, input/output data, `ViewNotificationsDataAccessInterface` (read only) | Controller, Presenter, ViewModel |
+| `submit_absence_notice` | L5 | Interactor, boundaries, input/output data, `SubmitAbsenceNoticeDataAccessInterface` | Controller, Presenter, ViewModel |
+| `view_absence_notices` | L5 | Interactor, boundaries, input/output data, `ViewAbsenceNoticesDataAccessInterface` (read only) | Controller, Presenter, ViewModel |
+| `view_event_weather` | L5 | Interactor, boundaries, input/output data, `ViewEventWeatherDataAccessInterface`, `EventWeatherGateway` (implemented by `OpenMeteoWeatherGateway`), `WeatherForecast` | Controller (runs the interactor on a `SwingWorker` with a private `Result` class as its output boundary, then creates the presenter in `done()`), Presenter, ViewModel |
+| `flag_rain_risk` | L5 | Interactor, boundaries, input/output data, `FlagRainRiskDataAccessInterface`. Uses `EventWeatherGateway` and `WeatherForecast` from `view_event_weather` | Controller (runs the interactor on a `SwingWorker` with a private `Result` class as its output boundary, then creates the presenter in `done()`), Presenter, ViewModel |
 
 ### AppBuilder wiring notes (L1)
 
-`AppBuilder` creates the shared objects once, as fields: a single `FileAppDataAccessObject`, the `ViewManagerModel`, the `Session`, a `UserFactory` and the `ViewManager`. The current constructor seeds presentation data only when the store is genuinely empty. The PR #10 baseline used the earlier demo setup. `Main` then calls a chain of `add...` methods and finishes with `build()`.
+`AppBuilder` creates the shared objects once, as fields: one `AppDataStore` called `dataAccess`, the `ViewManagerModel`, the `Session`, a `UserFactory` and the `ViewManager`. The no-argument constructor chooses the store once, at startup. `DatabaseConfig.resolve()` looks for a project URL and key in three places, in order: environment variables, then system properties, then the settings file the Database settings page saves. The first source that holds both values wins. If one is found, the builder creates a `SupabaseAppDataAccessObject`. Otherwise it creates a `FileAppDataAccessObject` on the path in the `teamsports.data` system property, defaulting to `data/app-data.json`. An invalid value in the first source that has both (a URL that is not `https://`, or a secret key instead of the publishable one) makes `resolve()` throw, and so does a settings file that cannot be read. `AppBuilder` catches that and treats it as no settings, so the app starts on the local file even if a later source would have been valid. A second public constructor, `AppBuilder(AppDataStore)`, takes the store directly, so application-level tests and the demo can use isolated data.
 
-**Where views are built.** Only three methods exist purely to build views: `addLoginView()`, `addSignupView()` and `addChangePasswordView()`. The other pages are built inside larger methods:
+What happens with a bad local file depends on the failure. If the file cannot be read at all, the store's constructor throws an `UncheckedIOException` that nothing catches, so startup stops and no window opens. If it can be read but not loaded (malformed JSON, an unknown value, a bad date, a duplicate record), the store tries to move it aside under a new name, starts empty either way, and adds a note to the store description, which the sign-in page shows, saying where the old file went or that it could not be kept. The empty store is then filled by `DemoDataSeeder`, as below.
 
-- `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, plus a placeholder panel for My Stats.
-- `addRosterUseCases()` builds `RosterView`, because that view takes its five controllers in its constructor.
-- `addViewEventDetailsUseCase()` builds the `EventDetailsView` panel. The panel is built once. Each call to `open()` creates a new modal `JDialog` around it and disposes that dialog when it closes.
+Both constructors then seed demo data without replacing anything. An empty local file gets the full presentation dataset from `DemoDataSeeder`. A hosted store gets four demo accounts and a demo team, each inserted only where it is missing, and only while the store holds no account other than those four. If the store cannot be written or reached, the message is kept and shown on the sign-in page instead of stopping startup.
+
+`Main.configure(builder)` calls a chain of `add...` methods. `main()` then calls `build()`, which wraps the content in the window. `buildContent()` returns the same content without a window, for offscreen flow checks.
+
+**Where views are built.** Four methods only build views and wire no use case: `addLoginView()`, `addSignupView()`, `addChangePasswordView()` and `addAppShell()`. `addAppShell()` builds the `AppShell`, `CalendarView` and `EventsListView`, plus a placeholder panel for My Stats, and tells the shell to re-filter its sidebar whenever the session changes. `addDatabaseSettingsView()` builds its page and also wires the `database_settings` use case in the same method. The other pages are built inside use case methods:
+
 - `addCreateEventUseCase()` builds `CreateEventView`, because that view takes its controller in its constructor.
+- `addViewEventDetailsUseCase()` builds the `EventDetailsView` panel. The panel is built once. Each call to `open()` creates a new modal `JDialog` around it and disposes that dialog when it closes.
+- `addManageUsersUseCase()` builds `ManageUsersView`, which takes its five controllers in its constructor.
 - `addAnnouncementUseCases()` wires two use cases (`post_announcement` and `view_announcements`) and builds the `AnnouncementsView` that both of them share.
+- `addNotificationUseCase()` builds `NotificationsView` and has it reset whenever the session changes.
+- `addAbsenceNoticeUseCases()` wires `submit_absence_notice` and `view_absence_notices` and builds the `AbsenceNoticesView` they share.
+- `addParentLinksUseCase()` builds `ParentLinksView`.
+- `addWeatherUseCases()` builds the `EventWeatherPanel` and puts it inside the existing event details panel, and builds the `RainRiskPanel` as the Weather page. Both share one `OpenMeteoWeatherGateway`.
+- `addRosterUseCases()` builds `RosterView`, because that view takes its five controllers in its constructor.
 
-**How the L1 slices are assembled.** `addEditEventUseCase()` is a typical example. It creates the `EditEventViewModel`, a presenter that writes to that view model, an `EditEventInteractor` built from the shared `dataAccess`, the presenter and the `session`, and a controller around the interactor. Then it hands the controller and view model to a view that already exists (`eventDetailsView.setEditEventController(...)`). All seven L1 methods build view model, presenter, interactor and controller in that order. Each interactor receives the shared `FileAppDataAccessObject`, but its constructor only accepts that slice's interface, so it can only call what that interface declares. `session` is passed as a `CurrentUserInterface` in the same way. `addExportScheduleUseCase()` also passes a `new FileScheduleWriter()` as the second gateway.
+**How the L1 slices are assembled.** `addEditEventUseCase()` is a typical example. It creates the `EditEventViewModel`, a presenter that writes to that view model, an `EditEventInteractor` built from the shared `dataAccess`, the presenter and the `session`, and a controller around the interactor. Then it hands the controller and view model to a view that already exists (`eventDetailsView.setEditEventController(...)`). All seven L1 methods build view model, presenter, interactor and controller in that order. Each interactor receives the shared `AppDataStore`, but its constructor only accepts that slice's interface, so it can only call what that interface declares. `session` is passed as a `CurrentUserInterface` in the same way. `addExportScheduleUseCase()` also passes a `new FileScheduleWriter()` as the second gateway.
 
 **The other lanes' methods differ:**
 
 - **`addLoginUseCase()`, `addSignupUseCase()`, `addLogoutUseCase()`** create no view model of their own. Their presenters take `viewManagerModel` plus view models built earlier (`loginViewModel`, `signupViewModel`).
 - **Logout interactor:** gets no data-access object, only `session` and the presenter.
 - **Signup interactor:** gets `dataAccess`, the presenter and the `userFactory`, but no session.
-- **`addChangePasswordUseCase()`:** passes `dataAccess`, the presenter, `session` and `userFactory`.
-- **`addAnnouncementUseCases()`:** passes the concrete `Session` to the two controllers rather than the port to the interactors. The controllers read the username and put it in the input data. Neither announcement interactor receives a session.
+- **`addChangePasswordUseCase()`:** passes `dataAccess`, the presenter and `session`.
+- **`addDatabaseSettingsView()`:** the interactor gets a `new DatabaseSettingsGateway()` instead of `dataAccess`, because it edits the saved connection settings rather than the store.
+- **`addManageUsersUseCase()`:** five interactors share one presenter and one view model. Each gets `dataAccess`, the presenter and `session`, and the create interactor also gets the `userFactory`.
+- **`addAnnouncementUseCases()` and `addRosterUseCases()`:** pass the concrete `Session` to the controllers rather than the port to the interactors. The controllers read the username and put it in the input data. None of those interactors receives a session.
+- **`addNotificationUseCase()`, `addAbsenceNoticeUseCases()`, `addParentLinksUseCase()`:** follow the L1 pattern, passing `dataAccess`, the presenter and `session` to each interactor.
+- **`addWeatherUseCases()`:** builds no interactor or presenter itself. Each of the two controllers receives `dataAccess`, the shared gateway, its view model and `session`. For each request it runs a new interactor on a `SwingWorker`, with its own private `Result` class as the output boundary, and creates the presenter afterwards in `done()` on the Swing thread. The method also connects the weather slices to L1 pages: rain-risk results are pushed to `calendarView.setRainRiskFlags(...)` and `eventsListView.setRainRiskFlags(...)`, and the flags are cleared when an event is edited or cancelled (`eventDetailsView.setOnEventChanged(...)`) and when `createEventViewModel` reports a successful create.
 
-**Why the L1 slices each get their own method.** Each L1 method holds everything needed to build one slice, so the slice can be read, changed or removed in one place, and `Main` reads as a list of what the app has. Adding a feature means adding a method and a line in `Main` rather than editing a long shared block, which keeps merge conflicts between lanes small. The announcements method shows the alternative: two slices and a view built together.
+**Why the L1 slices each get their own method.** Each L1 method holds everything needed to build one slice, so the slice can be read, changed or removed in one place, and `Main` reads as a list of what the app has. Adding a feature means adding a method and a line in `Main` rather than editing a long shared block, which keeps merge conflicts between lanes small. The announcements, absence-notice, manage-users, roster and weather methods show the alternative: several slices and a view built together.
 
-**Navigation without depending on views.** `ViewManagerModel` only holds the name of the page that should be showing. A presenter that needs to change pages calls `setState(...)` and `firePropertyChanged()`. `ViewManager`, which is a view, listens and flips its `CardLayout`. The presenter depends only on the model in `interface_adapter` and never on a Swing class. In the current code only the login, signup and logout presenters do this; `AppBuilder`'s private `navigate()` helper uses the same mechanism for the "go to sign up" and "back to log in" links and for showing the login page in `build()`. None of the L1 presenters navigate. Their results show on the page or dialog that asked, so they only update a view model, and the view reacts to its property change.
+**Navigation without depending on views.** `ViewManagerModel` only holds the name of the page that should be showing. A presenter that needs to change pages calls `setState(...)` and `firePropertyChanged()`. `ViewManager`, which is a view, listens and flips its `CardLayout`. The presenter depends only on the model in `interface_adapter` and never on a Swing class. In the current code only the login, signup and logout presenters do this. `AppBuilder`'s private `navigate()` helper uses the same mechanism for the "go to sign up" link, the links to and from the database settings page, the "back to log in" link and for showing the login page in `buildContent()`. None of the L1 presenters navigate. Their results show on the page or dialog that asked, so they only update a view model, and the view reacts to its property change.
 
 **Ordering constraints.** These are real constraints in the code, not just conventions:
 
@@ -220,13 +258,22 @@ Each slice is a pair of packages with the same name:
   - **Crash at startup.** These fields are dereferenced as soon as the method runs, so a wrong order throws a `NullPointerException` while the app is being built:
     - `loginView` (`addLoginUseCase()`)
     - `signupView` (`addSignupUseCase()`)
-    - `appShell` (`addLogoutUseCase()`, `addCreateEventUseCase()`, `addChangePasswordView()`, `addAnnouncementUseCases()`)
+    - `appShell` (`addLogoutUseCase()`, `addCreateEventUseCase()`, `addManageUsersUseCase()`, `addChangePasswordView()`, `addAnnouncementUseCases()`, `addNotificationUseCase()`, `addAbsenceNoticeUseCases()`, `addParentLinksUseCase()`, `addWeatherUseCases()`, `addRosterUseCases()`)
     - `changePasswordView` (`addChangePasswordUseCase()`)
     - `calendarView` (`addViewScheduleUseCase()`, `addViewEventDetailsUseCase()`, `addExportScheduleUseCase()`)
     - `eventsListView` (`addBrowseEventsUseCase()`)
-    - `eventDetailsView` (`addEditEventUseCase()`, `addCancelEventUseCase()`)
-  - **Crash later.** `addSignupUseCase()` and `addLogoutUseCase()` only pass `loginViewModel` into a presenter constructor, so a null there is stored without complaint. It fails later: at the first successful sign-up, when `SignupPresenter` writes the welcome message to it, and at the first logout attempt, when `LogoutPresenter` clears it or writes an error to it.
-- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. `addAppShell()` adds the first three (Calendar, Events, My Stats), so those always lead. Pages added by later methods are appended in `Main`'s call order. A coach currently sees Calendar, Events, New Event, Account, Announcements, Notifications, Absence notices, Weather, Roster.
+    - `eventDetailsView` (`addEditEventUseCase()`, `addCancelEventUseCase()`, `addWeatherUseCases()`)
+    - `createEventViewModel` (`addWeatherUseCases()`)
+  - **Crash later.** These fields are only stored, or only read inside a callback, so a null is accepted while the app is built and fails at first use:
+    - `loginViewModel` in `addSignupUseCase()` and `addLogoutUseCase()`. It fails at the first successful sign-up, when `SignupPresenter` writes the welcome message to it, and at the first logout attempt, when `LogoutPresenter` clears it or writes an error to it.
+    - `eventDetailsView` in `addBrowseEventsUseCase()`, read only when a row is clicked.
+    - `calendarView` and `eventsListView` in `addWeatherUseCases()`, read only when rain-risk results arrive. Both are set by `addAppShell()`, which has to run first anyway for `appShell`.
+- **Weather follows create and details.** `addWeatherUseCases()` puts its panel into `eventDetailsView` and listens to `createEventViewModel` straight away, so it must run after `addViewEventDetailsUseCase()` and `addCreateEventUseCase()` as well as `addAppShell()`. It does not depend on `addBrowseEventsUseCase()`: it only needs the `eventsListView` field, which `addAppShell()` sets. `Main` calls it near the end, after all of these.
+- **Sidebar order.** `AppShell` keeps its pages in a `LinkedHashMap`, so the sidebar shows pages in the order `addPage` was called, and `applyRole()` hides the ones the role may not see. A page added with no roles is visible to every role. `addAppShell()` adds the first three, so those always lead. With `Main`'s current call order the pages are Calendar, Events, My Stats (player), New Event (coach), Manage Users (admin), Account, Announcements, Notifications, Absence notices (parent and coach), Parent links (admin), Weather, Roster (admin and coach). So each role sees:
+  - Coach: Calendar, Events, New Event, Account, Announcements, Notifications, Absence notices, Weather, Roster
+  - Player: Calendar, Events, My Stats, Account, Announcements, Notifications, Weather
+  - Parent: Calendar, Events, Account, Announcements, Notifications, Absence notices, Weather
+  - Admin: Calendar, Events, Manage Users, Account, Announcements, Notifications, Parent links, Weather, Roster
 - **Edit, cancel and browse follow `addViewEventDetailsUseCase()`.** That method creates the one `EventDetailsView` panel and connects it to the calendar. `addEditEventUseCase()` and `addCancelEventUseCase()` call `eventDetailsView.set...Controller(...)` straight away, so they would fail with a `NullPointerException` if the panel did not exist yet. `addBrowseEventsUseCase()` only reads `eventDetailsView` inside its row-click callback, so it would not crash at startup, but the first click would fail if the panel were never created. It is kept after for the same reason, and so `Main` shows the dependency. What the three slices share is the panel and its controllers; the `JDialog` around it is new on every `open()`. The panel's close callback is always `calendarView::refresh`, so closing it reloads the calendar even when it was opened from the Events page. The Events page reloads itself separately once `open()` returns.
 - **Roster is last.** `addRosterUseCases()` runs last in `Main`, so Roster is the last item in the sidebar. Moving it up means moving that call earlier in `Main`.
 
@@ -257,9 +304,14 @@ The account slices are the template the others copy: the view calls a controller
 One diagram per L1 use case, traced from the code. Shared conventions:
 
 - Every interactor first asks `CurrentUserInterface` (the `Session`) who is signed in. If nobody is, it calls `prepareFailView` and stops. That check is shown once in full (in `edit_event`) and left out of the shorter diagrams.
-- `FileAppDataAccessObject` is the only production implementation of every data-access interface. A `break` block means the interactor calls the presenter's fail view and returns.
-- **Read-failure branches are left out.** Every L1 interactor wraps its store reads in `catch (IllegalStateException | UncheckedIOException ex)` and reports "Could not read ...". `export_schedule` caught only `IllegalStateException` until it was brought into line. These branches cannot be reached with `FileAppDataAccessObject`. It reads the file once, in its constructor, and after that every read method works on in-memory maps and never throws. Only the test fakes reach them.
-- **Write failures and rollback.** `saveEvent` and `updateEvent` in `FileAppDataAccessObject` put the new event in the map, call `persist()`, and on any `RuntimeException` put the previous event back (or remove the new one) and rethrow. `persist()` reports a failed disk write as `UncheckedIOException`. The interactors catch `IllegalStateException | UncheckedIOException` around the write. Any other `RuntimeException` is still rolled back by the DAO, but it is not caught by the interactor, so it escapes `execute()` and no fail view appears.
+- **The store.** `DAO` in the diagrams is whichever `AppDataStore` `AppBuilder` chose at startup: `FileAppDataAccessObject` (the local JSON file) or `SupabaseAppDataAccessObject` (the hosted database). Both implement every L1 data-access interface. A `break` block means the interactor calls the presenter's fail view and returns.
+- **Membership and the coach check live behind the interfaces.** `getTeamIdsForMember(username)` returns every team for an administrator, the teams a coach coaches, the teams whose roster includes a player, and, for a parent, the teams of the players linked to that parent. `canManageEvent(username, teamId)` is true only when the stored account's role is COACH and it is that team's coach. Both are default methods on `AppDataStore`, so the two stores apply the same rule. The local file overrides them only to answer under its lock. The interactors decide what to do with the answer.
+- **Read-failure branches are left out of the diagrams.** Every L1 interactor wraps its store reads in `catch (IllegalStateException | UncheckedIOException ex)` and reports "Could not read ...". With the local file these branches are not reached: it reads the file once, in its constructor, and after that every read method works on in-memory maps and never throws. The hosted store makes a REST request for each read and throws `IllegalStateException` when the database answers with an error or with something unexpected, and `UncheckedIOException` when it cannot be reached, so these branches are reachable there.
+- **Known gap: a badly formatted event date on the hosted database is not caught.** `events.dateTime` is a text column, and the mapper reads it with `LocalDateTime.parse`, which throws `DateTimeParseException`. `PostgrestClient.mapRow` turns only `JSONException` and `IllegalArgumentException` into `IllegalStateException`, and `DateTimeParseException` is neither, so it reaches the interactor unconverted. None of the L1 interactors catch it, so it escapes `execute()` with no fail view. That affects the six interactors that read events, every one except `create_event`. `getEvent` parses only the requested row, so details, edit and cancel fail only for that event. `getEventsForTeams` reads every event first, so one bad row anywhere stops `view_schedule`, `browse_events` and `export_schedule` for every user. The app always writes dates in the right format, so such a row can only come from editing the database directly. The local file is not affected: a bad date there makes it set the whole file aside when it loads.
+- **Writes.** `edit_event` and `cancel_event` call `updateEvent`, which in both stores is `saveEvent`. When the event is new, or its team, type, date/time, location, opponent or cancelled flag changed, both stores also record an event-change notification, built by `EventChangeNotifications`. The two stores fail differently:
+  - **Local file.** `saveEvent` puts the event, and the notification if there is one, into the in-memory maps and calls `persist()`, which writes a temporary file and moves it over `app-data.json`. On any `RuntimeException` it puts the previous event back, removes the notification and rethrows. A failed disk write is an `UncheckedIOException`.
+  - **Hosted database.** `saveEvent` reads the previous event and the team, upserts the event, and then inserts the notification. The REST API has no transaction across the two requests. If the upsert fails, nothing was written. If the notification insert fails, the event stays saved and the store throws `IllegalStateException` ("The event was saved, but its notification could not be recorded: ..."). The interactor catches that like any other write failure and prefixes its own text, so the fail view reads, for example, "Could not save the event: The event was saved, but its notification could not be recorded: ...". The user is told the event was saved, in an error message. The missing notification is never recorded later: a second save finds nothing changed, so `EventChangeNotifications` builds no notification.
+  - The interactors catch `IllegalStateException | UncheckedIOException` around the write. Any other `RuntimeException` is not caught by the interactor, so it escapes `execute()` and no fail view appears.
 - Every view model fires a property change when it is updated, and the view redraws from it.
 
 #### edit_event (UC-B4)
@@ -285,7 +337,7 @@ sequenceDiagram
         participant OD as EditEventOutputData
     end
     box Infrastructure (data_access)
-        participant DAO as FileAppDataAccessObject
+        participant DAO as AppDataStore (local file or hosted)
     end
     box Entity
         participant E as Event
@@ -312,19 +364,25 @@ sequenceDiagram
     break event is null
         I->>P: prepareFailView("That event no longer exists.")
     end
-    I->>DAI: getCoachUsername(original.teamId)
-    DAI->>DAO: getCoachUsername(teamId)
-    DAO-->>I: coach username
+    I->>DAI: canManageEvent(username, original.teamId)
+    DAI->>DAO: canManageEvent(username, teamId)
+    DAO-->>I: true only if the stored account is a COACH and coaches this team
 
     Note over I: Authorization
-    break username is not the team's coach
+    break canManageEvent is false
         I->>P: prepareFailView("Only the team's coach can edit this event.")
     end
-    break original is cancelled (not reachable from the UI, Edit is hidden for cancelled events)
+    break original is cancelled (Edit is hidden for cancelled events, so only reachable on the hosted database, see below)
         I->>P: prepareFailView("Cancelled events can't be edited.")
     end
-    break location blank, date/time missing, or a changed date/time is in the past
-        I->>P: prepareFailView(reason)
+    break location blank
+        I->>P: prepareFailView("Location is required.")
+    end
+    break date/time missing (not reachable from the form, which shows "Invalid date/time format." for any text it cannot parse, blank included, and never calls the controller with no date)
+        I->>P: prepareFailView("Enter a date and time.")
+    end
+    break a changed date/time is in the past
+        I->>P: prepareFailView("Event date/time must be in the future.")
     end
     Note over I: An unchanged date/time may be in the past, so a coach can fix the location of an event that already happened.
 
@@ -333,9 +391,8 @@ sequenceDiagram
     I->>I: opponentFor(type, opponent), evaluated as the argument to setOpponent, null for practices or blank
     I->>E: setOpponent(opponentFor(...)) on the copy
     I->>DAI: updateEvent(updated)
-    DAI->>DAO: updateEvent(updated)
-    DAO->>DAO: previous = events.put(eventId, updated)
-    DAO->>DAO: persist() writes temp file, then moves it over app-data.json
+    DAI->>DAO: updateEvent(updated), which is saveEvent(updated)
+    DAO->>DAO: save the event, and a "changed" notification if anything changed (see Writes above)
 
     alt write succeeds
         DAO-->>I: return
@@ -343,23 +400,23 @@ sequenceDiagram
         I->>P: prepareSuccessView(outputData)
         P->>VM: setSuccessMessage("Event updated.")
         VM-->>V: property change
-        V->>V: leave edit mode, reload via ViewEventDetailsController
-    else persist() throws IllegalStateException or UncheckedIOException (a failed disk write is UncheckedIOException)
-        DAO->>DAO: catch RuntimeException, events.put(eventId, previous)
-        DAO-->>I: rethrow
+        V->>V: leave edit mode, run onEventChanged (clears rain-risk flags), reload via ViewEventDetailsController
+    else store throws IllegalStateException or UncheckedIOException
+        DAO-->>I: throw (the local file has put the previous event back first)
         I->>I: catch (IllegalStateException | UncheckedIOException ex)
         I->>P: prepareFailView("Could not save the change: ...")
         P->>VM: setErrorMessage(...)
         VM-->>V: property change
         V->>V: stay in the form and show the error
-    else persist() throws any other RuntimeException
-        DAO->>DAO: catch RuntimeException, events.put(eventId, previous)
-        DAO-->>I: rethrow
+    else store throws any other RuntimeException
+        DAO-->>I: throw (the local file has put the previous event back first)
         Note over I: not caught here, so the exception escapes execute() and no fail view is shown
     end
 ```
 
-Because the interactor edits a copy and the DAO puts the previous event back when the write fails, the event in memory always matches what is on disk.
+The interactor edits a copy, never the event it read. With the local file, a failed write puts the previous event back, so the event in memory always matches what is on disk. With the hosted database, a failed upsert leaves the stored event unchanged. A failed notification insert after a successful upsert leaves the change saved, and the dialog stays in the form showing "Could not save the change: The event was saved, but its notification could not be recorded: ...". If the coach presses Save again, the stored event already matches the form, so `EventChangeNotifications` finds nothing changed, the save succeeds with "Event updated.", and the notification for that change is lost for good.
+
+The cancelled-event branch is reachable on the hosted database in two ways. Another client can cancel the event after this dialog loaded it. Or a cancel in this dialog can be saved but fail on its notification: the dialog then shows the error without reloading, so it still treats the event as not cancelled and keeps Edit visible.
 
 #### export_schedule (UC-B7)
 
@@ -385,7 +442,7 @@ sequenceDiagram
         participant OD as ExportScheduleOutputData
     end
     box Infrastructure (data_access)
-        participant DAO as FileAppDataAccessObject
+        participant DAO as AppDataStore (local file or hosted)
         participant FW as FileScheduleWriter
     end
     box Entity
@@ -403,7 +460,7 @@ sequenceDiagram
 
     I->>DAI: getTeamIdsForMember(username)
     DAI->>DAO: getTeamIdsForMember(username)
-    DAO-->>I: teamIds
+    DAO-->>I: teamIds (see the membership rule above)
     break no teams
         I->>P: prepareFailView("You're not on any team yet.")
     end
@@ -481,7 +538,7 @@ sequenceDiagram
         participant OD as BrowseEventsOutputData
     end
     box Infrastructure (data_access)
-        participant DAO as FileAppDataAccessObject
+        participant DAO as AppDataStore (local file or hosted)
     end
     box Entity
         participant E as Event
@@ -502,7 +559,7 @@ sequenceDiagram
 
     I->>DAI: getTeamIdsForMember(username)
     DAI->>DAO: getTeamIdsForMember(username)
-    DAO-->>I: teamIds
+    DAO-->>I: teamIds (see the membership rule above)
     break user is on no team
         I->>OD: new BrowseEventsOutputData(empty, empty, onAnyTeam=false, filtered)
         I->>P: prepareSuccessView(outputData)
@@ -549,7 +606,7 @@ sequenceDiagram
     participant ID as CreateEventInputData
     participant I as CreateEventInteractor
     participant DAI as CreateEventDataAccessInterface
-    participant DAO as FileAppDataAccessObject
+    participant DAO as AppDataStore (local file or hosted)
     participant E as Event
     participant OD as CreateEventOutputData
     participant P as CreateEventPresenter
@@ -568,10 +625,10 @@ sequenceDiagram
     break team does not exist (reachable, Team ID is a free-text field)
         I->>P: prepareFailView("Team does not exist: ...")
     end
-    I->>DAI: getCoachUsername(teamId)
-    DAI->>DAO: getCoachUsername(teamId)
-    DAO-->>I: coach username
-    alt signed-in user is not the coach
+    I->>DAI: canManageEvent(username, teamId)
+    DAI->>DAO: canManageEvent(username, teamId)
+    DAO-->>I: true only if the stored account is a COACH and coaches this team
+    alt canManageEvent is false
         I->>P: prepareFailView("Only the team's coach can create events for this team.")
         P->>VM: setErrorMessage(...), which also clears any old success message
     else coach, date in the future, location set, type valid
@@ -579,7 +636,7 @@ sequenceDiagram
         I->>E: new Event(random UUID, teamId, type, dateTime, location, opponentFor(...))
         I->>DAI: saveEvent(event)
         DAI->>DAO: saveEvent(event)
-        DAO->>DAO: put in map, persist(), on RuntimeException restore and rethrow
+        DAO->>DAO: save the event and a "created" notification (see Writes above)
         I->>OD: new CreateEventOutputData(eventId, "Event created.")
         I->>P: prepareSuccessView(outputData)
         P->>VM: setSuccessMessage("Event created."), which also clears any old error
@@ -591,12 +648,12 @@ sequenceDiagram
 Other fail views:
 - a past date/time: "Event date/time must be in the future."
 - blank location: "Location is required."
-- save failure: "Could not save the event: ..."
+- save failure: "Could not save the event: ...". On the hosted database, if the event was saved but its notification was not, the message reads "Could not save the event: The event was saved, but its notification could not be recorded: ...", so the coach is told it was saved, in an error message. A coach who presses Create again anyway gets a second event with its own notification, because every attempt gets a new random id.
 
-Not reachable from the UI (the interactor still checks them, and the tests reach them):
+Not reachable through the form (the interactor still checks them, and the tests reach them):
 - a missing date/time. It gives the same "must be in the future" message, but `onCreate()` already rejects blank text before the controller is called.
 - missing type ("Choose an event type.") and unknown type ("Unknown event type: ..."). `typeBox` is a fixed combo box holding only PRACTICE and GAME.
-- "Could not read the team: ..." when `teamExists` or `getCoachUsername` throws. Only a test fake can do that.
+- "Could not read the team: ..." when `teamExists` or `canManageEvent` throws. That is reachable on the hosted database when a request fails, but not with the local file or from the form itself.
 
 #### view_schedule (UC-B2)
 
@@ -607,7 +664,7 @@ sequenceDiagram
     participant ID as ViewScheduleInputData
     participant I as ViewScheduleInteractor
     participant DAI as ViewScheduleDataAccessInterface
-    participant DAO as FileAppDataAccessObject
+    participant DAO as AppDataStore (local file or hosted)
     participant E as Event
     participant OD as ViewScheduleOutputData
     participant P as ViewSchedulePresenter
@@ -623,16 +680,22 @@ sequenceDiagram
     else valid range
         I->>DAI: getTeamIdsForMember(username)
         DAI->>DAO: getTeamIdsForMember(username)
-        DAO-->>I: teamIds
-        I->>DAI: getEventsForTeams(teamIds, from, to)
-        DAI->>DAO: getEventsForTeams(teamIds, from, to)
-        DAO->>E: getDateTime(), skip events with no date, keep those in the range
-        DAO-->>I: List of Event
-        I->>I: leave out events with no date, sort by date/time, build EventRows
-        I->>OD: new ViewScheduleOutputData(rows, onAnyTeam=true)
-        I->>P: prepareSuccessView(outputData)
-        P->>P: title "Practice", "Game" (no opponent) or "Game vs X", with "Cancelled:" prefix
-        P->>VM: setSchedule(entries, "")
+        DAO-->>I: teamIds (see the membership rule above)
+        alt user is on no team
+            I->>OD: new ViewScheduleOutputData(empty, onAnyTeam=false)
+            I->>P: prepareSuccessView(outputData)
+            P->>VM: setSchedule(empty, "You're not on any team yet.")
+        else on at least one team
+            I->>DAI: getEventsForTeams(teamIds, from, to)
+            DAI->>DAO: getEventsForTeams(teamIds, from, to)
+            DAO->>E: getDateTime(), skip events with no date, keep those in the range
+            DAO-->>I: List of Event
+            I->>I: leave out events with no date, sort by date/time, build EventRows
+            I->>OD: new ViewScheduleOutputData(rows, onAnyTeam=true)
+            I->>P: prepareSuccessView(outputData)
+            P->>P: title "Practice", "Game" (no opponent) or "Game vs X", with "Cancelled:" prefix
+            P->>VM: setSchedule(entries, "")
+        end
     end
     VM-->>V: property change, redraw month or week grid
     opt view model holds an error
@@ -640,7 +703,7 @@ sequenceDiagram
     end
 ```
 
-Other paths: a missing `from` or `to` gives "No date range was given." A user on no team gets a success view with no events, and the presenter shows "You're not on any team yet." The interactor also drops any event with no date, since the calendar has no cell for it. The JSON store already leaves those out of a date-range query, so this only matters for other implementations such as test fakes.
+Other paths: a missing `from` or `to` gives "No date range was given." A user on no team gets a success view with no events and no event query. The interactor also drops any event with no date, since the calendar has no cell for it. Both stores already leave those out of a date-range query, so this only matters for other implementations such as test fakes.
 
 #### view_event_details (UC-B3)
 
@@ -653,7 +716,7 @@ sequenceDiagram
     participant ID as ViewEventDetailsInputData
     participant I as ViewEventDetailsInteractor
     participant DAI as ViewEventDetailsDataAccessInterface
-    participant DAO as FileAppDataAccessObject
+    participant DAO as AppDataStore (local file or hosted)
     participant E as Event
     participant OD as ViewEventDetailsOutputData
     participant P as ViewEventDetailsPresenter
@@ -674,16 +737,16 @@ sequenceDiagram
         I->>E: getTeamId()
         I->>DAI: getTeamIdsForMember(username)
         DAI->>DAO: getTeamIdsForMember(username)
-        DAO-->>I: ids of teams the user coaches or plays on
+        DAO-->>I: the user's team ids (see the membership rule above)
         alt event's team is not in that list
             I->>P: prepareFailView("You're not on this event's team.")
             P->>VM: setErrorMessage(message)
         else user is on the event's team
-            I->>DAI: getTeamName(teamId), getCoachUsername(teamId)
-            DAI->>DAO: getTeamName, getCoachUsername
-            DAO-->>I: team name, coach
+            I->>DAI: getTeamName(teamId), then canManageEvent(username, teamId)
+            DAI->>DAO: getTeamName, canManageEvent
+            DAO-->>I: team name, canManage
             I->>E: read fields
-            I->>OD: new ViewEventDetailsOutputData(..., canManage = user is the coach)
+            I->>OD: new ViewEventDetailsOutputData(..., canManage)
             I->>P: prepareSuccessView(outputData)
             P->>P: format date and time ("Date not set" and blank time when there is no date), build title
             P->>VM: setDetails(...)
@@ -691,11 +754,12 @@ sequenceDiagram
     end
     VM-->>V: property change
     V->>V: show details
+    Note over V: If addWeatherUseCases() has set a weather panel, a successful load also asks it for the event's forecast (UC-F1, section 8). An error clears it.
     Note over V: Edit and Cancel event are shown only when the event loaded, canManage is true, the event is not cancelled, the dialog is not in edit mode, and that controller has been set
     Note over V,CV: open() is modal. On close, onClose always runs calendarView.refresh(), even when the dialog was opened from the Events page. The Events page also refreshes itself after open() returns.
 ```
 
-Other fail view: a blank event id ("No event was selected."). The membership check runs in the interactor, so a user who is not the coach or a player on the event's team gets the fail view whatever event id reaches the controller, the same team scoping `view_schedule` and `browse_events` use. An event whose team no longer exists has no members, so nobody can open it. `canManage` only decides which buttons appear. `edit_event` and `cancel_event` check the coach again themselves.
+Other fail view: a blank event id ("No event was selected."), checked before the store is read. The membership check runs in the interactor, so anyone whose team ids do not include the event's team gets the fail view whatever event id reaches the controller, the same team scoping `view_schedule`, `browse_events` and `export_schedule` use. Under the membership rule that means the team's coach, its players, the parents linked to one of its players, and every administrator can open the event. An event whose team no longer exists is in nobody's team ids, so nobody can open it. `canManage` only decides which buttons appear. `edit_event` and `cancel_event` ask `canManageEvent` again themselves.
 
 #### cancel_event (UC-B6)
 
@@ -707,7 +771,7 @@ sequenceDiagram
     participant ID as CancelEventInputData
     participant I as CancelEventInteractor
     participant DAI as CancelEventDataAccessInterface
-    participant DAO as FileAppDataAccessObject
+    participant DAO as AppDataStore (local file or hosted)
     participant E as Event
     participant OD as CancelEventOutputData
     participant P as CancelEventPresenter
@@ -723,13 +787,13 @@ sequenceDiagram
     break event is null
         I->>P: prepareFailView("That event no longer exists.")
     end
-    I->>DAI: getCoachUsername(original.teamId)
-    DAI->>DAO: getCoachUsername(teamId)
-    DAO-->>I: coach username
-    break user is not the coach
+    I->>DAI: canManageEvent(username, original.teamId)
+    DAI->>DAO: canManageEvent(username, teamId)
+    DAO-->>I: true only if the stored account is a COACH and coaches this team
+    break canManageEvent is false
         I->>P: prepareFailView("Only the team's coach can cancel this event.")
     end
-    break original is already cancelled (not reachable from the UI)
+    break original is already cancelled (only reachable on the hosted database, see below)
         I->>P: prepareFailView("This event is already cancelled.")
         P->>VM: setErrorMessage(message)
         VM-->>V: property change
@@ -738,29 +802,29 @@ sequenceDiagram
     I->>I: copyOf(original)
     I->>E: cancel() on the copy
     I->>DAI: updateEvent(cancelled)
-    DAI->>DAO: updateEvent(cancelled)
-    DAO->>DAO: put in map, persist()
+    DAI->>DAO: updateEvent(cancelled), which is saveEvent(cancelled)
+    DAO->>DAO: save the event and a "cancelled" notification (see Writes above)
     alt write succeeds
         DAO-->>I: return
         I->>OD: new CancelEventOutputData(eventId, "Event cancelled.")
         I->>P: prepareSuccessView(outputData)
         P->>VM: setSuccessMessage("Event cancelled.")
         VM-->>V: property change
-        V->>V: reload via ViewEventDetailsController, show status
-    else persist() throws IllegalStateException or UncheckedIOException
-        DAO->>DAO: catch RuntimeException, put previous back, rethrow
+        V->>V: run onEventChanged (clears rain-risk flags), reload via ViewEventDetailsController, show status
+    else store throws IllegalStateException or UncheckedIOException
+        DAO-->>I: throw (the local file has put the previous event back first)
         I->>I: catch (IllegalStateException | UncheckedIOException ex)
         I->>P: prepareFailView("Could not save the cancellation: ...")
         P->>VM: setErrorMessage(...)
         VM-->>V: property change
         V->>V: show the error and return without reloading
-    else persist() throws any other RuntimeException
-        DAO->>DAO: catch RuntimeException, put previous back, rethrow
+    else store throws any other RuntimeException
+        DAO-->>I: throw (the local file has put the previous event back first)
         Note over I: not caught here, so the exception escapes execute() and no fail view is shown
     end
 ```
 
-The already-cancelled branch cannot be reached from the UI, because the Cancel event button is hidden for cancelled events. The event is not deleted. It stays in the store flagged as cancelled, and the calendar, Events page and export all show it with a "Cancelled:" prefix. On any fail view the dialog shows the error and does not reload the event.
+The Cancel event button is hidden for cancelled events, so with the local file the already-cancelled branch cannot be reached from the UI. On the hosted database it can. If the cancellation is saved but its notification insert fails, the dialog shows "Could not save the cancellation: The event was saved, but its notification could not be recorded: ..." and does not reload, so Cancel event is still visible. Pressing it again finds the stored event already cancelled and shows "This event is already cancelled.", and the cancellation notice is never recorded. Another client cancelling the event while this dialog is open reaches the same branch. The event is not deleted. It stays in the store flagged as cancelled, and the calendar, Events page and export all show it with a "Cancelled:" prefix. On any fail view the dialog shows the error and does not reload the event.
 
 ## 4. Storage
 

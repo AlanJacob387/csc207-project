@@ -5,6 +5,7 @@ import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.HierarchyEvent;
@@ -18,6 +19,7 @@ import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -26,6 +28,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 
 import interface_adapter.browse_events.BrowseEventsController;
 import interface_adapter.browse_events.BrowseEventsViewModel;
@@ -36,15 +39,12 @@ import interface_adapter.browse_events.BrowseEventsViewModel;
  *
  * The filters are only read here and sent to the controller; the use case does
  * the filtering, so this view only ever holds the rows it shows.
+ *
+ * Colours, fonts and controls come from {@link UiStyle}, so the page matches the
+ * account and roster pages. UiStyle has nothing for a JTable, so the header band
+ * and row look are set up here in the same colours as the Manage Users table.
  */
 public class EventsListView extends JPanel implements PropertyChangeListener {
-
-    private static final Color BG = Color.WHITE;
-    private static final Color INK = new Color(28, 32, 38);
-    private static final Color INK_MUTED = new Color(130, 138, 148);
-    private static final Color ERROR_RED = new Color(217, 48, 37);
-    private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 26);
-    private static final Font FONT_BODY = new Font("Segoe UI", Font.PLAIN, 13);
 
     private static final String[] TYPE_LABELS = {"All types", "Practices", "Games"};
     private static final String[] TYPE_VALUES = {null, "PRACTICE", "GAME"};
@@ -81,19 +81,23 @@ public class EventsListView extends JPanel implements PropertyChangeListener {
 
     /** Builds the page. It shows nothing until a controller is connected. */
     public EventsListView() {
-        setLayout(new BorderLayout(0, 16));
-        setBackground(BG);
-        setBorder(BorderFactory.createEmptyBorder(24, 32, 24, 32));
+        setLayout(new BorderLayout(0, UiStyle.px(20)));
+        setBackground(UiStyle.PAGE);
+        setBorder(UiStyle.pad(28, 32, 28, 32));
 
         add(buildHeader(), BorderLayout.NORTH);
 
-        table.setFont(FONT_BODY);
-        table.setRowHeight(28);
+        table.setFont(UiStyle.font(Font.PLAIN, 14));
+        table.setRowHeight(UiStyle.px(44));
         table.setShowVerticalLines(false);
-        table.setGridColor(new Color(233, 236, 240));
+        table.setGridColor(UiStyle.ROW_RULE);
+        table.setIntercellSpacing(new Dimension(0, 1));
+        table.setSelectionBackground(UiStyle.ACCENT_TINT);
+        table.setSelectionForeground(UiStyle.ACCENT_DARK);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
         table.getTableHeader().setReorderingAllowed(false);
+        styleHeader(table.getTableHeader());
         table.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         table.setDefaultRenderer(Object.class, new RowRenderer());
         table.addMouseListener(new MouseAdapter() {
@@ -107,16 +111,22 @@ public class EventsListView extends JPanel implements PropertyChangeListener {
         });
 
         final JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createMatteBorder(1, 1, 1, 1, new Color(233, 236, 240)));
-        scroll.getViewport().setBackground(BG);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setBackground(Color.WHITE);
+        scroll.getVerticalScrollBar().setUnitIncrement(UiStyle.px(44) / 3);
 
-        messageLabel.setFont(FONT_BODY);
-        messageLabel.setForeground(INK_MUTED);
+        messageLabel.setFont(UiStyle.font(Font.PLAIN, 15));
+        messageLabel.setForeground(UiStyle.MUTED);
 
         body.setOpaque(false);
         body.add(scroll, TABLE_CARD);
         body.add(messageLabel, MESSAGE_CARD);
-        add(body, BorderLayout.CENTER);
+
+        // The one-pixel inset leaves the card's rounded outline visible around the table.
+        final JPanel card = new UiStyle.Card(new BorderLayout(), 12);
+        card.setBorder(BorderFactory.createEmptyBorder(1, 1, UiStyle.px(10), 1));
+        card.add(body, BorderLayout.CENTER);
+        add(card, BorderLayout.CENTER);
 
         // Reload whenever the page comes on screen, so changes made elsewhere
         // (a new event, a different user) show up. The team filter goes back
@@ -129,23 +139,32 @@ public class EventsListView extends JPanel implements PropertyChangeListener {
                 refresh();
             }
         });
+        UiStyle.relayoutWhenShown(this);
     }
 
-    private JPanel buildHeader() {
-        final JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
+    private JComponent buildHeader() {
+        final JPanel titles = UiStyle.stack();
+        titles.add(UiStyle.label("Events", Font.BOLD, 24, UiStyle.INK));
+        titles.add(UiStyle.gap(4));
+        titles.add(UiStyle.label("Every practice and game for your teams. Click a row to open it.",
+                Font.PLAIN, 14, UiStyle.MUTED));
 
-        final JLabel title = new JLabel("Events");
-        title.setFont(FONT_TITLE);
-        title.setForeground(INK);
-        header.add(title, BorderLayout.WEST);
+        typeBox.setFont(UiStyle.font(Font.PLAIN, 14));
+        UiStyle.dropDown(typeBox, 140, 40);
+        typeBox.getAccessibleContext().setAccessibleName("Event type");
+        teamBox.setFont(UiStyle.font(Font.PLAIN, 14));
+        UiStyle.dropDown(teamBox, 220, 40);
+        teamBox.getAccessibleContext().setAccessibleName("Team");
 
-        final JPanel filters = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        filters.setOpaque(false);
-        filters.add(filterLabel("Type"));
+        final JPanel filters = UiStyle.clear(new FlowLayout(FlowLayout.RIGHT, UiStyle.px(8), 0));
+        filters.add(filterLabel("Type", typeBox));
         filters.add(typeBox);
-        filters.add(filterLabel("Team"));
+        filters.add(UiStyle.hgap(8));
+        filters.add(filterLabel("Team", teamBox));
         filters.add(teamBox);
+
+        final JPanel header = UiStyle.clear(new BorderLayout(UiStyle.px(16), 0));
+        header.add(titles, BorderLayout.CENTER);
         header.add(filters, BorderLayout.EAST);
 
         teamBox.addItem(TeamItem.ALL);
@@ -211,7 +230,7 @@ public class EventsListView extends JPanel implements PropertyChangeListener {
 
         if (viewModel.getEntries().isEmpty()) {
             messageLabel.setText(viewModel.getMessage());
-            messageLabel.setForeground(viewModel.isError() ? ERROR_RED : INK_MUTED);
+            messageLabel.setForeground(viewModel.isError() ? UiStyle.DANGER : UiStyle.MUTED);
             cards.show(body, MESSAGE_CARD);
         }
         else {
@@ -246,11 +265,34 @@ public class EventsListView extends JPanel implements PropertyChangeListener {
         updatingFilters = false;
     }
 
-    private static JLabel filterLabel(String text) {
+    private static JLabel filterLabel(String text, JComponent filter) {
         final JLabel label = new JLabel(text);
-        label.setFont(FONT_BODY);
-        label.setForeground(INK_MUTED);
+        label.setFont(UiStyle.font(Font.BOLD, 13));
+        label.setForeground(UiStyle.MUTED);
+        label.setLabelFor(filter);
         return label;
+    }
+
+    /** The header band from the Manage Users table: tinted, upper-case muted captions, one rule. */
+    private static void styleHeader(JTableHeader header) {
+        final DefaultTableCellRenderer captions = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tbl, Object value,
+                                                           boolean isSelected, boolean hasFocus,
+                                                           int row, int column) {
+                super.getTableCellRendererComponent(tbl, value, false, false, row, column);
+                setText(value == null ? "" : value.toString().toUpperCase(java.util.Locale.ROOT));
+                setFont(UiStyle.font(Font.BOLD, 12));
+                setForeground(UiStyle.MUTED);
+                setBackground(UiStyle.HEADER_BAND);
+                setBorder(UiStyle.pad(0, 12, 0, 12));
+                return this;
+            }
+        };
+        header.setDefaultRenderer(captions);
+        header.setBackground(UiStyle.HEADER_BAND);
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiStyle.BORDER));
+        header.setPreferredSize(new Dimension(UiStyle.px(600), UiStyle.px(40)));
     }
 
     /** Greys out cancelled rows and shows their status in red. */
@@ -263,14 +305,15 @@ public class EventsListView extends JPanel implements PropertyChangeListener {
                     tbl, value, isSelected, false, row, column);
             if (!isSelected) {
                 final boolean cancelled = row < rowCancelled.size() && rowCancelled.get(row);
+                cell.setBackground(Color.WHITE);
                 if (column == STATUS_COLUMN && cancelled) {
-                    cell.setForeground(ERROR_RED);
+                    cell.setForeground(UiStyle.DANGER);
                 }
                 else {
-                    cell.setForeground(cancelled ? INK_MUTED : INK);
+                    cell.setForeground(cancelled ? UiStyle.MUTED : UiStyle.INK);
                 }
             }
-            setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+            setBorder(UiStyle.pad(0, 12, 0, 12));
             return cell;
         }
     }

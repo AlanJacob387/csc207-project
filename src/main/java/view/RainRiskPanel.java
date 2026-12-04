@@ -1,13 +1,12 @@
 package view;
 
 import java.awt.BorderLayout;
+import java.awt.Font;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.function.Consumer;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import interface_adapter.Session;
 import interface_adapter.flag_rain_risk.FlagRainRiskController;
@@ -15,31 +14,30 @@ import interface_adapter.flag_rain_risk.FlagRainRiskViewModel;
 import use_case.flag_rain_risk.FlagRainRiskOutputData;
 
 /** Checks upcoming authorized events on demand and publishes measured flags to schedule views. */
-public class RainRiskPanel extends JPanel {
+public class RainRiskPanel extends UiStyle.Card {
+    private static final DateTimeFormatter EVENT_TIME = DateTimeFormatter.ofPattern("MMM d, HH:mm");
     private final FlagRainRiskController controller;
     private final FlagRainRiskViewModel model;
     private final Session session;
-    private final JButton check = new JButton("Check rain risk");
-    private final JTextArea result = new JTextArea(8, 45);
+    private final JButton check = UiStyle.secondaryButton("Check rain risk");
+    private final JTextArea result = WeatherDisplay.result(3, "rainRiskResult", "Upcoming event rain risk and status");
     private Consumer<Map<String, String>> onFlags = flags -> {
     };
     private String teamId;
 
     /** Connects an accessible on-demand forecast panel to the shared session. */
     public RainRiskPanel(FlagRainRiskController controller, FlagRainRiskViewModel model, Session session) {
+        super(new BorderLayout(0, UiStyle.px(10)), 14);
         this.controller = controller;
         this.model = model;
         this.session = session;
-        setLayout(new BorderLayout(0, 6));
-        setBorder(BorderFactory.createTitledBorder("Upcoming rain risk"));
-        add(check, BorderLayout.NORTH);
-        result.setEditable(false);
-        result.setLineWrap(true);
-        result.setWrapStyleWord(true);
-        result.setName("rainRiskResult");
-        result.getAccessibleContext().setAccessibleName("Upcoming event rain risk and unavailable forecasts");
-        add(new JScrollPane(result), BorderLayout.CENTER);
-        add(new JLabel("Forecasts: Open-Meteo (CC BY 4.0). Cancelled events are excluded."), BorderLayout.SOUTH);
+        setBorder(UiStyle.pad(16, 20, 16, 20));
+
+        final JPanel heading = UiStyle.clear(new BorderLayout(UiStyle.px(12), 0));
+        heading.add(UiStyle.label("Upcoming rain risk", Font.BOLD, 18, UiStyle.INK), BorderLayout.CENTER);
+        heading.add(check, BorderLayout.EAST);
+        add(heading, BorderLayout.NORTH);
+        add(WeatherDisplay.scroll(result), BorderLayout.CENTER);
         check.addActionListener(event -> refresh());
         model.addPropertyChangeListener(event -> render());
         session.addPropertyChangeListener(event -> {
@@ -84,7 +82,7 @@ public class RainRiskPanel extends JPanel {
         final FlagRainRiskOutputData data = model.getData();
         if (data != null) {
             for (FlagRainRiskOutputData.EventRisk event : data.events()) {
-                text.append("\n\n").append(event.dateTime()).append(" — ").append(event.location())
+                text.append("\n\n").append(EVENT_TIME.format(event.dateTime())).append(" — ").append(event.location())
                         .append("\n").append(event.status());
             }
         }

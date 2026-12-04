@@ -120,6 +120,8 @@ import interface_adapter.view_schedule.ViewScheduleViewModel;
 import interface_adapter.view_stats.ViewStatsController;
 import interface_adapter.view_stats.ViewStatsPresenter;
 import interface_adapter.view_stats.ViewStatsViewModel;
+import interface_adapter.view_address_weather.ViewAddressWeatherController;
+import interface_adapter.view_address_weather.ViewAddressWeatherViewModel;
 import use_case.accounts.DuplicateUsernameException;
 import use_case.add_player.AddPlayerInteractor;
 import use_case.assign_coach.AssignCoachInteractor;
@@ -155,6 +157,7 @@ import use_case.view_notifications.ViewNotificationsInteractor;
 import use_case.view_roster.ViewRosterInteractor;
 import use_case.view_schedule.ViewScheduleInteractor;
 import use_case.view_stats.ViewStatsInteractor;
+import use_case.view_event_weather.EventWeatherGateway;
 import view.AbsenceNoticesView;
 import view.AnnouncementsView;
 import view.AppShell;
@@ -176,6 +179,7 @@ import view.RosterView;
 import view.RsvpView;
 import view.SignupView;
 import view.ViewManager;
+import view.WeatherView;
 
 /**
  * Builds the whole application through a chain of add... methods, so Main
@@ -509,9 +513,15 @@ public class AppBuilder {
         return this;
     }
 
-    /** Connects forecasts to event details and rain-risk labels to the calendar and list. */
+    /** Connects the Weather page, event forecasts, and rain-risk labels. */
     public AppBuilder addWeatherUseCases() {
-        final OpenMeteoWeatherGateway gateway = new OpenMeteoWeatherGateway();
+        return addWeatherUseCases(new OpenMeteoWeatherGateway());
+    }
+
+    AppBuilder addWeatherUseCases(EventWeatherGateway gateway) {
+        final ViewAddressWeatherViewModel addressModel = new ViewAddressWeatherViewModel();
+        final ViewAddressWeatherController addressController = new ViewAddressWeatherController(
+                dataAccess::get, gateway, addressModel, session);
         final ViewEventWeatherViewModel eventModel = new ViewEventWeatherViewModel();
         final EventWeatherPanel weather = new EventWeatherPanel(
                 new ViewEventWeatherController(dataAccess, gateway, eventModel, session), eventModel, session);
@@ -530,7 +540,7 @@ public class AppBuilder {
                 risks.clear();
             }
         });
-        appShell.addPage("Weather", risks);
+        appShell.addPage("Weather", new WeatherView(addressController, addressModel, risks, session));
         return this;
     }
 

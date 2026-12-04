@@ -42,7 +42,8 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
         L2FormStyles.field(form, "Event type", typeBox);
         dateTimeField.setText(LocalDateTime.now().plusDays(7).format(FORMAT));
         L2FormStyles.field(form, "Date and time (yyyy-MM-dd HH:mm)", dateTimeField);
-        L2FormStyles.field(form, "Location", locationField);
+        locationField.setToolTipText("Enter the street number, street name, and city for weather forecasts.");
+        L2FormStyles.field(form, "Venue street address", locationField);
         L2FormStyles.field(form, "Opponent (games only)", opponentField);
         opponentField.setEnabled(false);
         typeBox.addActionListener(e -> {

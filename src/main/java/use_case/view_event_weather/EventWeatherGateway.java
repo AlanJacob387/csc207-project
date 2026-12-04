@@ -4,5 +4,6 @@ import java.time.LocalDate;
 
 /** Obtains a forecast without exposing a provider's response objects to the use case. */
 public interface EventWeatherGateway {
-    WeatherForecast getForecast(String location, LocalDate date);
+    /** Looks up a daily forecast at a street address. */
+    WeatherForecast getForecast(String address, LocalDate date);
 }

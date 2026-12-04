@@ -6,17 +6,22 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagLayout;
+import java.util.function.Function;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellRenderer;
 
 /** L2 page layouts using the application's shared visual style. */
@@ -37,18 +42,45 @@ final class L2FormStyles {
 
     static void field(JPanel page, String label, JComponent control) {
         if (control instanceof JComboBox<?> combo) {
-            UiStyle.dropDown(combo, 650, 40);
+            dropDown(combo, 650, 40);
         }
         else if (control instanceof JTextField textField) {
             UiStyle.field(textField);
         }
         control.setAlignmentX(JComponent.LEFT_ALIGNMENT);
-        control.setMaximumSize(new Dimension(
-                FORM_WIDTH, control.getPreferredSize().height));
+        control.setMaximumSize(new Dimension(FORM_WIDTH, control.getPreferredSize().height));
         final JPanel block = UiStyle.fieldBlock(label, control);
         block.setAlignmentX(JComponent.LEFT_ALIGNMENT);
         page.add(block);
         page.add(UiStyle.gap(16));
+    }
+
+    /** Use the shared outline and arrow, plus consistent closed and popup text. */
+    static void dropDown(JComboBox<?> combo, int width, int height) {
+        UiStyle.dropDown(combo, width, height);
+        comboLabels(combo, value -> value == null ? "" : value.toString());
+    }
+
+    static void comboLabels(JComboBox<?> combo, Function<Object, String> formatter) {
+        combo.setFont(UiStyle.font(Font.PLAIN, 14));
+        combo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focused) {
+                super.getListCellRendererComponent(list, value, index, selected, focused);
+                putClientProperty("html.disable", Boolean.TRUE);
+                setText(formatter.apply(value));
+                setFont(UiStyle.font(Font.PLAIN, 14));
+                setBorder(UiStyle.pad(5, 8, 5, 8));
+                setOpaque(true);
+                // index -1 is the closed field, not a highlighted list row.
+                setBackground(index >= 0 && selected ? UiStyle.ACCENT_TINT : Color.WHITE);
+                setForeground(!combo.isEnabled() ? UiStyle.MUTED
+                        : index >= 0 && selected ? UiStyle.ACCENT_DARK : UiStyle.INK);
+                setHorizontalAlignment(SwingConstants.LEFT);
+                return this;
+            }
+        });
     }
 
     static void textArea(JTextArea area) {
@@ -72,7 +104,7 @@ final class L2FormStyles {
         table.setFont(UiStyle.font(Font.PLAIN, 13));
         table.setForeground(UiStyle.INK);
         table.setBackground(Color.WHITE);
-        table.setRowHeight(UiStyle.px(36));
+        table.setRowHeight(UiStyle.px(38));
         table.setGridColor(UiStyle.ROW_RULE);
         table.setShowVerticalLines(false);
         table.setSelectionBackground(UiStyle.ACCENT_TINT);
@@ -82,26 +114,44 @@ final class L2FormStyles {
         table.getTableHeader().setForeground(UiStyle.INK);
         table.getTableHeader().setReorderingAllowed(false);
 
-        final TableCellRenderer originalRenderer =
-                table.getTableHeader().getDefaultRenderer();
-        table.getTableHeader().setDefaultRenderer(
-                (source, value, selected, focused, row, column) -> {
-                    final Component component = originalRenderer.getTableCellRendererComponent(
-                            source, value, selected, focused, row, column);
-                    if (component instanceof JLabel label) {
-                        label.setOpaque(true);
-                        label.setBackground(UiStyle.HEADER_BAND);
-                        label.setForeground(UiStyle.INK);
-                        label.setFont(UiStyle.font(Font.BOLD, 12));
-                        label.setBorder(BorderFactory.createCompoundBorder(
-                                BorderFactory.createMatteBorder(0, 0, 1, 0, UiStyle.BORDER),
-                                UiStyle.pad(8, 10, 8, 10)));
-                    }
-                    return component;
-                });
+        final TableCellRenderer originalRenderer = table.getTableHeader().getDefaultRenderer();
+        table.getTableHeader().setDefaultRenderer((source, value, selected, focused, row, column) -> {
+            final Component component = originalRenderer.getTableCellRendererComponent(
+                    source, value, selected, focused, row, column);
+            if (component instanceof JLabel label) {
+                label.setOpaque(true);
+                label.setBackground(UiStyle.HEADER_BAND);
+                label.setForeground(UiStyle.INK);
+                label.setFont(UiStyle.font(Font.BOLD, 12));
+                label.setHorizontalAlignment(SwingConstants.LEFT);
+                label.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, UiStyle.BORDER),
+                        UiStyle.pad(8, 10, 8, 10)));
+            }
+            return component;
+        });
         table.getTableHeader().setPreferredSize(new Dimension(
                 table.getTableHeader().getPreferredSize().width, UiStyle.px(38)));
         table.setIntercellSpacing(new Dimension(0, 1));
+        table.setDefaultRenderer(Object.class, new DataCellRenderer());
+        table.setDefaultRenderer(String.class, new DataCellRenderer());
+    }
+
+    /** Uniform table-cell padding and selection colors; specialised cells extend this. */
+    static class DataCellRenderer extends DefaultTableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value,
+                boolean selected, boolean focused, int row, int column) {
+            putClientProperty("html.disable", Boolean.TRUE);
+            super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+            setFont(UiStyle.font(Font.PLAIN, 13));
+            setBorder(UiStyle.pad(0, 10, 0, 10));
+            setHorizontalAlignment(SwingConstants.LEFT);
+            setForeground(selected ? table.getSelectionForeground() : UiStyle.INK);
+            setBackground(selected ? table.getSelectionBackground() : Color.WHITE);
+            setToolTipText(null);
+            return this;
+        }
     }
 
     static JPanel leftAligned(JPanel form) {

@@ -1585,8 +1585,8 @@ The updated layouts use centred content areas, external page
 headings, rounded cards and scrollable containers. The attendance
 roster adapts its height to the number of players, the RSVP response
 area has improved readability, and the attendance history table uses
-formatted dates, abbreviated event IDs and colour-coded attendance
-statuses. The New Event page also inherits the shared styling.
+human-readable dates and times, event types and colour-coded attendance
+statuses without exposing internal event IDs. The New Event page also inherits the shared styling.
 
 These presentation changes preserve the existing use-case boundaries,
 authorization rules and persistence behaviour.
@@ -1596,6 +1596,26 @@ authorization rules and persistence behaviour.
 The scheduled start time is the inclusive boundary for attendance roster loading, recording and corrections. Time-based validation uses an injectable clock, defaulting to the system's local time, consistent with the application's event date/time model. RSVP continues to be available only before the event starts.
 
 Attendance history and statistics exclude records associated with missing, cancelled, future or undated events without deleting those records. Both use the same eligibility rule and cache event lookups within each execution. Regression tests cover the timing boundary, future-event rejection, cancellation after recording, missing-event filtering, consistent history/statistics totals and event-lookup caching.
+
+### Final UI and roster integration follow-up
+
+The merged L4 roster use cases and L2 attendance/RSVP use cases share the same
+local and hosted stores. Both sets of builder methods are registered; no
+Roster or My Stats placeholder remains. The combined database schema retains
+the RSVP table and the case-insensitive unique index for team IDs. The database
+owner should confirm the latter index has been applied to the shared project.
+
+Attendance and RSVP selectors show readable event dates and types rather than
+raw timestamps. The player RSVP page shows a compact saved-answer status and
+preselects a saved Yes or No for editing; unanswered and legacy Maybe states
+require an explicit Yes or No before submission. Coaches see a read-only
+table of all current roster players, including non-responders. Empty event
+lists disable submission and display an explanatory message. My Stats omits
+internal event IDs and preserves chronological sorting of the underlying dates.
+
+Updated Swing and presenter tests cover the new presentation behaviour,
+including saved-answer changes, role isolation, session/event resets, empty
+states, failed saves, readable dates and non-editable history.
 
 ### Remaining policy decision and known limitation
 

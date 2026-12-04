@@ -224,12 +224,13 @@ class L2InterfaceAdapterTest {
                                 "p3", RsvpRecord.Response.MAYBE),
                         new RsvpOutputData.ResponseRow("p4", null))));
 
-        assertEquals("Team RSVP responses", model.getMessage());
+        assertTrue(model.isSuccess());
+        assertEquals("", model.getMessage());
         assertEquals(List.of(
-                "p1: YES",
-                "p2: NO",
-                "p3: MAYBE",
-                "p4: Not responded"), model.getResponses());
+                new RsvpViewModel.ResponseRow("p1", RsvpRecord.Response.YES, "Attending (Yes)"),
+                new RsvpViewModel.ResponseRow("p2", RsvpRecord.Response.NO, "Not attending (No)"),
+                new RsvpViewModel.ResponseRow("p3", RsvpRecord.Response.MAYBE, "Maybe (legacy)"),
+                new RsvpViewModel.ResponseRow("p4", null, "Not responded")), model.getRows());
     }
 
     @Test
@@ -245,7 +246,8 @@ class L2InterfaceAdapterTest {
         presenter.prepareFailView("Access denied.");
 
         assertEquals("Access denied.", model.getMessage());
-        assertTrue(model.getResponses().isEmpty());
+        assertFalse(model.isSuccess());
+        assertTrue(model.getRows().isEmpty());
     }
 
     @Test
@@ -280,13 +282,22 @@ class L2InterfaceAdapterTest {
                 model.getEvents().get(0).getEventId());
 
         assertEquals(
-                "2026-12-10T18:00 | PRACTICE | Hawks [cancelled]",
+                "Practice | Hawks | Dec 10, 2026 at 6:00 PM [cancelled]",
                 model.getEvents().get(0).toString());
 
         presenter.prepareFailView("Could not list events.");
 
         assertTrue(model.getEvents().isEmpty());
         assertEquals("Could not list events.", model.getError());
+    }
+
+    @Test
+    void eventDateFormattingHandlesMidnightNoonAndMissingTime() {
+        assertEquals("Dec 10, 2026 at 12:00 AM",
+                EventDisplayFormat.dateTime(LocalDateTime.of(2026, 12, 10, 0, 0)));
+        assertEquals("Dec 10, 2026 at 12:00 PM",
+                EventDisplayFormat.dateTime(LocalDateTime.of(2026, 12, 10, 12, 0)));
+        assertEquals("Time not set", EventDisplayFormat.dateTime(null));
     }
 
     @Test

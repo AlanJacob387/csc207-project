@@ -7,7 +7,7 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.HierarchyEvent;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -15,11 +15,11 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import entity.AttendanceRecord;
 import entity.Role;
+import interface_adapter.EventDisplayFormat;
 import interface_adapter.Session;
 import interface_adapter.view_attendance_history.ViewAttendanceHistoryController;
 import interface_adapter.view_attendance_history.ViewAttendanceHistoryViewModel;
@@ -50,18 +50,17 @@ public final class MyStatsView extends JPanel {
         summary.add(statCard("Attendance rate", rateValue));
         L2FormStyles.field(form, "Attendance summary", summary);
 
+        // IDs stay in AttendanceHistoryRow, not in any visible table column.
         final DefaultTableModel model = new DefaultTableModel(
-                new String[] {"Event ID", "Date", "Type", "Attendance", "Performance notes"}, 0) {
+                new String[] {"Date & time", "Event type", "Attendance", "Performance notes"}, 0) {
             @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
+            public boolean isCellEditable(int row, int column) { return false; }
 
             @Override
             public Class<?> getColumnClass(int column) {
                 return switch (column) {
-                    case 1 -> LocalDateTime.class;
-                    case 3 -> AttendanceRecord.Status.class;
+                    case 0 -> LocalDateTime.class;
+                    case 2 -> AttendanceRecord.Status.class;
                     default -> String.class;
                 };
             }
@@ -73,9 +72,13 @@ public final class MyStatsView extends JPanel {
         configureColumns(table);
 
         final JScrollPane history = new JScrollPane(table);
-        history.setPreferredSize(new Dimension(UiStyle.px(660), UiStyle.px(280)));
+        history.setPreferredSize(new Dimension(UiStyle.px(660), UiStyle.px(240)));
         L2FormStyles.scrollPane(history);
         L2FormStyles.field(form, "Attendance history", history);
+        final JLabel historyHint = UiStyle.label("No attendance records loaded yet.",
+                Font.PLAIN, 13, UiStyle.MUTED);
+        form.add(historyHint);
+        form.add(UiStyle.gap(12));
 
         final JButton refresh = UiStyle.secondaryButton("Refresh history and stats");
         refresh.setAlignmentX(LEFT_ALIGNMENT);
@@ -91,6 +94,12 @@ public final class MyStatsView extends JPanel {
             excusedValue.setText("—");
             rateValue.setText("—");
         };
+        final Runnable showErrors = () -> {
+            final String statsError = statsModel.getError();
+            final String historyError = historyModel.getError();
+            error.setText(!statsError.isEmpty() ? statsError
+                    : historyError.isEmpty() ? " " : historyError);
+        };
         final Runnable load = () -> {
             if (session.getCurrentRole() == Role.PLAYER) {
                 historyController.execute();
@@ -100,15 +109,25 @@ public final class MyStatsView extends JPanel {
         refresh.addActionListener(e -> load.run());
         historyModel.addPropertyChangeListener(e -> {
             model.setRowCount(0);
-            for (AttendanceHistoryRow row : historyModel.getRows()) {
-                model.addRow(new Object[] {row.getEventId(), row.getDate(), row.getType(),
-                    row.getStatus(), row.getNotes() == null ? "" : row.getNotes()});
+            if (session.getCurrentRole() == Role.PLAYER) {
+                for (AttendanceHistoryRow row : historyModel.getRows()) {
+                    model.addRow(new Object[] {row.getDate(), row.getType(), row.getStatus(),
+                        row.getNotes() == null ? "" : row.getNotes()});
+                }
+                historyHint.setText(!historyModel.getError().isEmpty()
+                        ? "Attendance history unavailable."
+                        : model.getRowCount() == 0 ? "No eligible attendance records yet." : " ");
+                historyHint.setVisible(model.getRowCount() == 0);
+                showErrors.run();
             }
-            error.setText(historyModel.getError());
         });
         statsModel.addPropertyChangeListener(e -> {
+            if (session.getCurrentRole() != Role.PLAYER) {
+                resetSummary.run();
+                return;
+            }
+            showErrors.run();
             if (!statsModel.getError().isEmpty()) {
-                error.setText(statsModel.getError());
                 resetSummary.run();
                 return;
             }
@@ -116,17 +135,16 @@ public final class MyStatsView extends JPanel {
             presentValue.setText(String.valueOf(data.getPresent()));
             absentValue.setText(String.valueOf(data.getAbsent()));
             excusedValue.setText(String.valueOf(data.getExcused()));
-            rateValue.setText(String.format("%.1f%%", data.getAttendanceRate() * 100));
+            rateValue.setText(String.format(Locale.ENGLISH, "%.1f%%", data.getAttendanceRate() * 100));
         });
         session.addPropertyChangeListener(e -> {
             model.setRowCount(0);
             resetSummary.run();
+            historyHint.setText("No attendance records loaded yet.");
+            historyHint.setVisible(true);
             error.setText(" ");
-            if (isShowing()) {
-                load.run();
-            }
+            if (isShowing()) { load.run(); }
         });
-        // Refresh when CardLayout brings this page to the foreground.
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
                 load.run();
@@ -145,56 +163,63 @@ public final class MyStatsView extends JPanel {
     }
 
     private static void configureColumns(JTable table) {
-        final int[] widths = {100, 140, 90, 100, 230};
+        final int[] widths = {210, 100, 105, 235};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(UiStyle.px(widths[i]));
         }
-        table.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
+        table.getColumnModel().getColumn(0).setCellRenderer(new L2FormStyles.DataCellRenderer() {
             @Override
-            protected void setValue(Object value) {
-                final String id = value == null ? "" : value.toString();
-                setText(id.length() > 8 ? id.substring(0, 8) + "…" : id);
-                setToolTipText(id);
+            public Component getTableCellRendererComponent(JTable source, Object value,
+                    boolean selected, boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(source, value, selected, focused, row, column);
+                final String text = EventDisplayFormat.dateTime(
+                        value instanceof LocalDateTime date ? date : null);
+                setText(text);
+                setToolTipText(text);
+                return this;
             }
         });
-        table.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
-            private final DateTimeFormatter format = DateTimeFormatter.ofPattern("MMM d, HH:mm");
-
+        table.getColumnModel().getColumn(1).setCellRenderer(new L2FormStyles.DataCellRenderer() {
             @Override
-            protected void setValue(Object value) {
-                if (value instanceof LocalDateTime date) {
-                    setText(date.format(format));
-                    setToolTipText(date.toString());
-                }
-                else {
-                    super.setValue(value);
-                    setToolTipText(null);
-                }
+            public Component getTableCellRendererComponent(JTable source, Object value,
+                    boolean selected, boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(source, value, selected, focused, row, column);
+                setText(EventDisplayFormat.eventType(value == null ? null : value.toString()));
+                return this;
             }
         });
-        table.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
+        table.getColumnModel().getColumn(2).setCellRenderer(new L2FormStyles.DataCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable source, Object value,
                     boolean selected, boolean focused, int row, int column) {
                 super.getTableCellRendererComponent(source, value, selected, focused, row, column);
                 setFont(UiStyle.font(Font.BOLD, 12));
-                if (!selected) {
-                    switch (String.valueOf(value)) {
-                        case "PRESENT" -> setForeground(UiStyle.SUCCESS);
-                        case "ABSENT" -> setForeground(UiStyle.DANGER);
-                        case "EXCUSED" -> setForeground(UiStyle.AMBER);
-                        default -> setForeground(UiStyle.INK);
+                if (value instanceof AttendanceRecord.Status status) {
+                    setText(switch (status) {
+                        case PRESENT -> "Present";
+                        case ABSENT -> "Absent";
+                        case EXCUSED -> "Excused";
+                    });
+                    if (!selected) {
+                        setForeground(switch (status) {
+                            case PRESENT -> UiStyle.SUCCESS;
+                            case ABSENT -> UiStyle.DANGER;
+                            case EXCUSED -> UiStyle.AMBER;
+                        });
                     }
                 }
-                setBorder(UiStyle.pad(0, 8, 0, 8));
                 return this;
             }
         });
-        table.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
+        table.getColumnModel().getColumn(3).setCellRenderer(new L2FormStyles.DataCellRenderer() {
             @Override
-            protected void setValue(Object value) {
-                super.setValue(value);
-                setToolTipText(value == null ? null : value.toString());
+            public Component getTableCellRendererComponent(JTable source, Object value,
+                    boolean selected, boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(source, value, selected, focused, row, column);
+                final String notes = value == null ? "" : value.toString();
+                setText(notes.isBlank() ? "—" : notes);
+                setToolTipText(notes.isBlank() ? null : notes);
+                return this;
             }
         });
     }

@@ -44,7 +44,7 @@ public class FlagRainRiskInteractor implements FlagRainRiskInputBoundary {
         final List<FlagRainRiskOutputData.EventRisk> risks = new ArrayList<>();
         try {
             final User user = data.get(input.username());
-            if (user == null) {
+            if (user == null || !user.isActive()) {
                 presenter.prepareFailView("Sign in to check upcoming rain risk.");
                 return;
             }
@@ -92,7 +92,7 @@ public class FlagRainRiskInteractor implements FlagRainRiskInputBoundary {
                 }
                 final User latestUser = data.get(input.username());
                 final Event latest = data.getEvent(event.getEventId());
-                if (latestUser == null) {
+                if (latestUser == null || !latestUser.isActive()) {
                     presenter.prepareFailView("Your account is no longer available.");
                     return;
                 }
@@ -106,7 +106,7 @@ public class FlagRainRiskInteractor implements FlagRainRiskInputBoundary {
             }
             // A long overview can outlive roster changes made while another event is loading.
             final User current = data.get(input.username());
-            if (current == null) {
+            if (current == null || !current.isActive()) {
                 presenter.prepareFailView("Your account is no longer available.");
                 return;
             }

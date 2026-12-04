@@ -83,7 +83,7 @@ public class DatabaseSettingsViewTest {
 
     @Test
     void theConfiguredProjectIsFilledIn() {
-        viewModel.showSettings(URL, "/home/pat/.team-sports/database.properties");
+        viewModel.showSettings(URL, "/home/pat/.team/database.properties");
 
         assertEquals(URL, view.typedUrl());
     }
@@ -104,7 +104,7 @@ public class DatabaseSettingsViewTest {
 
     @Test
     void aResultDoesNotOverwriteWhatIsBeingTyped() {
-        viewModel.showSettings(URL, "/home/pat/.team-sports/database.properties");
+        viewModel.showSettings(URL, "/home/pat/.team/database.properties");
         view.typeSettings("https://other.supabase.co", KEY);
 
         viewModel.showResult(false, "Could not connect: Connection refused");

@@ -23,8 +23,9 @@ import use_case.accounts.DuplicateUsernameException;
  * Hosted store: the Supabase Postgres database read and written through its REST
  * API (PostgREST).
  *
- * The project URL and the publishable key come from {@code TEAMSPORTS_DB_URL}
- * and {@code TEAMSPORTS_DB_KEY}. When either is absent, {@link #fromEnvironment}
+ * The project URL and the publishable key come from {@code TEAM_DB_URL} and
+ * {@code TEAM_DB_KEY}, or the other sources {@link DatabaseConfig} lists. When
+ * either is absent, {@link #fromEnvironment}
  * returns null and AppBuilder keeps using the local JSON file, so a fresh clone
  * and the test suite need no account.
  *

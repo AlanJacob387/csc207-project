@@ -646,7 +646,7 @@ public class AppBuilder {
      * @return the application window
      */
     public JFrame build() {
-        final JFrame frame = new JFrame("Team Sports Management Platform");
+        final JFrame frame = new JFrame("TEAM (Team Events and Athlete Management)");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setContentPane(buildContent());
         frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
@@ -785,9 +785,19 @@ public class AppBuilder {
      */
     private static AppDataStore createStore(DatabaseConfig config) {
         return config == null
-                ? new FileAppDataAccessObject(
-                        Path.of(System.getProperty("teamsports.data", "data/app-data.json")))
+                ? new FileAppDataAccessObject(Path.of(localDataPath()))
                 : new SupabaseAppDataAccessObject(config.getUrl(), config.getKey());
+    }
+
+    /**
+     * The local store's path: the team.data system property, or teamsports.data,
+     * its name before the app was renamed TEAM, or data/app-data.json.
+     *
+     * @return the path of the local JSON file
+     */
+    private static String localDataPath() {
+        return System.getProperty("team.data",
+                System.getProperty("teamsports.data", "data/app-data.json"));
     }
 
     /**

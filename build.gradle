@@ -3,7 +3,7 @@ plugins {
     id 'application'
 }
 
-group = 'org.teamsports'
+group = 'org.team'
 version = '0.1.0'
 
 // Target Java 17 bytecode; builds with any JDK 17+
@@ -31,7 +31,7 @@ application {
 }
 
 tasks.named('run', JavaExec) {
-    systemProperty 'teamsports.data', providers.gradleProperty('appData').getOrElse('data/app-data.json')
+    systemProperty 'team.data', providers.gradleProperty('appData').getOrElse('data/app-data.json')
 }
 
 tasks.register('seedDemo', JavaExec) {

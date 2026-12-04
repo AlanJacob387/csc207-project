@@ -96,7 +96,7 @@ class DatabaseSettingsInteractorTest {
 
         @Override
         public String settingsFile() {
-            return "/home/pat/.team-sports/database.properties";
+            return "/home/pat/.team/database.properties";
         }
     }
 

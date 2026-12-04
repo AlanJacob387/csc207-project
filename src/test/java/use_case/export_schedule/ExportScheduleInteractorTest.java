@@ -223,7 +223,7 @@ class ExportScheduleInteractorTest {
         interactor.execute(new ExportScheduleInputData(TARGET));
 
         assertEquals(4, presenter.success.getEventCount());
-        assertTrue(fileWriter.writtenContent.contains("X-WR-CALNAME:Team Sports Schedule\r\n"));
+        assertTrue(fileWriter.writtenContent.contains("X-WR-CALNAME:TEAM Schedule\r\n"));
     }
 
     @Test

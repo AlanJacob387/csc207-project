@@ -17,7 +17,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests where the database settings are found: the environment first, then the
- * system properties, then the file the settings page writes. Also tests that a
+ * system properties, then the file the settings page writes, and that the names
+ * from before the app was renamed TEAM still work. Also tests that a
  * key which bypasses row level security - in either of Supabase's two formats -
  * or a URL that is not HTTPS is refused before it can be saved.
  */
@@ -175,6 +176,74 @@ class DatabaseConfigTest {
         final Path file = DatabaseConfig.userFile();
 
         assertEquals(DatabaseConfig.FILE_NAME, file.getFileName().toString());
-        assertTrue(file.toString().contains(DatabaseConfig.FOLDER));
+        assertEquals(".team", file.getParent().getFileName().toString());
+        assertEquals(".team-sports", DatabaseConfig.oldUserFile().getParent().getFileName().toString());
+    }
+
+    // ------------------------------------------------------------------
+    // Names from before the app was renamed TEAM
+    // ------------------------------------------------------------------
+
+    @Test
+    void theEnvironmentVariablesFromBeforeTheRenameStillWork() {
+        final Map<String, String> environment = new HashMap<>();
+        environment.put(DatabaseConfig.OLD_URL_VARIABLE, "https://old.example");
+        environment.put(DatabaseConfig.OLD_KEY_VARIABLE, "old-key");
+
+        final DatabaseConfig config = DatabaseConfig.resolve(environment, properties(null, null), null);
+
+        assertEquals("https://old.example", config.getUrl());
+        assertEquals("old-key", config.getKey());
+        assertEquals("environment", config.getSource());
+    }
+
+    @Test
+    void aNewEnvironmentVariableWinsOverItsOldName() {
+        final Map<String, String> environment = env("https://new.example", "new-key");
+        environment.put(DatabaseConfig.OLD_URL_VARIABLE, "https://old.example");
+        environment.put(DatabaseConfig.OLD_KEY_VARIABLE, "old-key");
+
+        final DatabaseConfig config = DatabaseConfig.resolve(environment, properties(null, null), null);
+
+        assertEquals("https://new.example", config.getUrl());
+        assertEquals("new-key", config.getKey());
+    }
+
+    @Test
+    void theSystemPropertiesFromBeforeTheRenameStillWork() {
+        final Properties properties = new Properties();
+        properties.setProperty(DatabaseConfig.OLD_URL_PROPERTY, "https://old.example");
+        properties.setProperty(DatabaseConfig.OLD_KEY_PROPERTY, "old-key");
+
+        final DatabaseConfig config = DatabaseConfig.resolve(env(null, null), properties, null);
+
+        assertEquals("https://old.example", config.getUrl());
+        assertEquals("system properties", config.getSource());
+    }
+
+    @Test
+    void theFileSavedBeforeTheRenameIsReadWhenThereIsNoNewOne() throws IOException {
+        final Path oldFile = DatabaseConfig.save(tempDir.resolve(".team-sports").resolve("database.properties"),
+                "https://old.example", "old-key");
+
+        final DatabaseConfig config = DatabaseConfig.resolve(env(null, null), properties(null, null),
+                tempDir.resolve(".team").resolve("database.properties"), oldFile);
+
+        assertEquals("https://old.example", config.getUrl());
+        assertEquals(oldFile.toString(), config.getSource());
+    }
+
+    @Test
+    void theNewFileWinsOverTheOneSavedBeforeTheRename() throws IOException {
+        final Path oldFile = DatabaseConfig.save(tempDir.resolve(".team-sports").resolve("database.properties"),
+                "https://old.example", "old-key");
+        final Path newFile = DatabaseConfig.save(tempDir.resolve(".team").resolve("database.properties"),
+                "https://new.example", "new-key");
+
+        final DatabaseConfig config = DatabaseConfig.resolve(env(null, null), properties(null, null),
+                newFile, oldFile);
+
+        assertEquals("https://new.example", config.getUrl());
+        assertEquals(newFile.toString(), config.getSource());
     }
 }

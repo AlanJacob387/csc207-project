@@ -10,7 +10,7 @@ without any setup.
 
 1. Sign in at <https://supabase.com/dashboard> (GitHub or Google; the free plan
    needs no card).
-2. **New project**: pick your organization, name it `team-sports`, choose a
+2. **New project**: pick your organization, name it `team`, choose a
    region close to you, and set a database password. Save that password in your
    password manager - it is for direct SQL access only, the app never uses it.
 3. Wait until provisioning finishes (a minute or two).
@@ -23,7 +23,7 @@ without any setup.
 | Publishable key | Dashboard -> **Settings -> API Keys** | `sb_publishable_...` |
 
 The Data API panel prints the REST URL with `/rest/v1` on the end. Either form
-works in `TEAMSPORTS_DB_URL`: the client and `probe.ps1` both drop a trailing
+works in `TEAM_DB_URL`: the client and `probe.ps1` both drop a trailing
 `/rest/v1` (and any trailing slash), so nobody has to trim it by hand. The suffix
 only matters if you build a request yourself, for example with
 `Invoke-RestMethod`; `.../rest/v1/rest/v1/users` then answers 404 for every table.
@@ -92,13 +92,17 @@ on the sign-in page, paste the project URL and the publishable key, press **Test
 connection**, then **Save**. The settings are written to
 
 ```text
-Windows       %USERPROFILE%\.team-sports\database.properties
-macOS / Linux ~/.team-sports/database.properties
+Windows       %USERPROFILE%\.team\database.properties
+macOS / Linux ~/.team/database.properties
 ```
 
 and are used on every later start. They live outside the repository, so the key
 never reaches git. Restart the app after saving: the store is chosen once, when
 the app starts.
+
+Settings saved before the app was renamed TEAM are in `.team-sports` instead of
+`.team`. The app still reads that file while there is no file in `.team`, so
+there is nothing to move. The next **Save** writes to `.team`.
 
 With no settings at all the app uses `data/app-data.json`, which is what the unit
 tests and an offline demo use. The sign-in page always shows which store is live,
@@ -109,13 +113,15 @@ so nobody has to guess.
 The environment wins over the saved file:
 
 ```powershell
-$env:TEAMSPORTS_DB_URL = 'https://<project-ref>.supabase.co'
-$env:TEAMSPORTS_DB_KEY = 'sb_publishable_...'
+$env:TEAM_DB_URL = 'https://<project-ref>.supabase.co'
+$env:TEAM_DB_KEY = 'sb_publishable_...'
 ./gradlew run
 ```
 
-`-Dteamsports.db.url=...` and `-Dteamsports.db.key=...` work the same way, one
-step lower in the order.
+`-Dteam.db.url=...` and `-Dteam.db.key=...` work the same way, one step lower
+in the order. The names from before the rename (`TEAMSPORTS_DB_URL`,
+`TEAMSPORTS_DB_KEY`, `-Dteamsports.db.url`, `-Dteamsports.db.key`) still work
+when the new ones are not set.
 
 ### Checking the database itself (optional)
 

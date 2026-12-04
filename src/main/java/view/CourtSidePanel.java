@@ -67,7 +67,7 @@ final class CourtSidePanel extends JPanel {
                 BorderFactory.createMatteBorder(0, 0, 0, 1, UiStyle.BORDER),
                 UiStyle.pad(48, 48, 48, 48)));
 
-        final JLabel brand = UiStyle.label("Team Sports", Font.BOLD, 18, UiStyle.INK);
+        final JLabel brand = UiStyle.label("TEAM", Font.BOLD, 18, UiStyle.INK);
         brand.setIcon(new BrandMark(UiStyle.px(36)));
         brand.setIconTextGap(UiStyle.px(10));
         add(brand);

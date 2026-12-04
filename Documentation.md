@@ -4,7 +4,7 @@ How the project is built. Diagrams marked **owed** are the deliverables named in
 
 ## 1. What the app is
 
-Team Sports is a desktop application (Java 17 + Swing) that keeps a sports team schedule, attendance, stats and team information in one place. Four roles share one interface, and each role sees only the pages it may use.
+TEAM (Team Events and Athlete Management) is a desktop application (Java 17 + Swing) that keeps a sports team schedule, attendance, stats and team information in one place. Four roles share one interface, and each role sees only the pages it may use.
 
 ## 2. Architecture
 
@@ -214,7 +214,7 @@ Each slice is a pair of packages with the same name:
 
 ### AppBuilder wiring notes (L1)
 
-`AppBuilder` creates the shared objects once, as fields: one `AppDataStore` called `dataAccess`, the `ViewManagerModel`, the `Session`, a `UserFactory` and the `ViewManager`. The no-argument constructor chooses the store once, at startup. `DatabaseConfig.resolve()` looks for a project URL and key in three places, in order: environment variables, then system properties, then the settings file the Database settings page saves. The first source that holds both values wins. If one is found, the builder creates a `SupabaseAppDataAccessObject`. Otherwise it creates a `FileAppDataAccessObject` on the path in the `teamsports.data` system property, defaulting to `data/app-data.json`. An invalid value in the first source that has both (a URL that is not `https://`, or a secret key instead of the publishable one) makes `resolve()` throw, and so does a settings file that cannot be read. `AppBuilder` catches that and treats it as no settings, so the app starts on the local file even if a later source would have been valid. A second public constructor, `AppBuilder(AppDataStore)`, takes the store directly, so application-level tests and the demo can use isolated data.
+`AppBuilder` creates the shared objects once, as fields: one `AppDataStore` called `dataAccess`, the `ViewManagerModel`, the `Session`, a `UserFactory` and the `ViewManager`. The no-argument constructor chooses the store once, at startup. `DatabaseConfig.resolve()` looks for a project URL and key in three places, in order: environment variables, then system properties, then the settings file the Database settings page saves. The first source that holds both values wins. If one is found, the builder creates a `SupabaseAppDataAccessObject`. Otherwise it creates a `FileAppDataAccessObject` on the path in the `team.data` system property (or `teamsports.data`, its name before the rename to TEAM), defaulting to `data/app-data.json`. An invalid value in the first source that has both (a URL that is not `https://`, or a secret key instead of the publishable one) makes `resolve()` throw, and so does a settings file that cannot be read. `AppBuilder` catches that and treats it as no settings, so the app starts on the local file even if a later source would have been valid. A second public constructor, `AppBuilder(AppDataStore)`, takes the store directly, so application-level tests and the demo can use isolated data.
 
 What happens with a bad local file depends on the failure. If the file cannot be read at all, the store's constructor throws an `UncheckedIOException` that nothing catches, so startup stops and no window opens. If it can be read but not loaded (malformed JSON, an unknown value, a bad date, a duplicate record), the store tries to move it aside under a new name, starts empty either way, and adds a note to the store description, which the sign-in page shows, saying where the old file went or that it could not be kept. The empty store is then filled by `DemoDataSeeder`, as below.
 
@@ -469,9 +469,9 @@ sequenceDiagram
         I->>DAI: getTeamName(teamId)
         DAI->>DAO: getTeamName(teamId)
         DAO-->>I: team name, or null
-        Note over I: null gives "Team Sports Schedule"
+        Note over I: null gives "TEAM Schedule"
     else several teams
-        Note over I: "Team Sports Schedule", no lookup
+        Note over I: "TEAM Schedule", no lookup
     end
     I->>DAI: getEventsForTeams(teamIds)
     DAI->>DAO: getEventsForTeams(teamIds)
@@ -857,10 +857,10 @@ update policies for the `anon` role. `EntityJsonMapper` stays the single place t
 record shape lives, so the database and the file store share one format.
 
 **Connecting.** `DatabaseConfig` looks for the project URL and publishable key in
-this order: `TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY`, then the
-`teamsports.db.url` / `teamsports.db.key` system properties, then
-`%USERPROFILE%\.team-sports\database.properties`, which the in-app **Database
-settings** page writes. That page is a use case like any other
+this order: `TEAM_DB_URL` / `TEAM_DB_KEY`, then the
+`team.db.url` / `team.db.key` system properties, then
+`%USERPROFILE%\.team\database.properties`, which the in-app **Database
+settings** page writes. The names from before the app was renamed TEAM (`TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY`, `teamsports.db.*` and the `.team-sports` folder) are still read when the new ones are not set. That page is a use case like any other
 (`use_case/database_settings`): the interactor owns the rules - both values
 present, an `https://` URL, and never the secret key, which would bypass row
 level security - and owns the wording of every result, while
@@ -1456,7 +1456,7 @@ The live batch used four public requests in total, consisting of two coordinate 
 
 The offline suite includes regressions for two issues found during final integration. Successful create/edit/cancel flows cancel and clear obsolete rain-risk flags. Event mutations require the actor's current stored COACH role, so a former coach who is now a linked parent cannot retain event-management access. The suite also covers the configured application form flows, rollback, parent-link authorization, repeated absence updates, session clearing, and unavailable forecasts.
 
-The installed package is `build/install/team-sports-platform`, with launcher `bin/team-sports-platform` (or `bin/team-sports-platform.bat` on Windows). Distribution archives are in `build/distributions`, including `team-sports-platform-0.1.0.zip`. The delivery branch remains `daniel/l5-completion` with owning-lane and non-author review pending.
+The installed package is `build/install/team-platform`, with launcher `bin/team-platform` (or `bin/team-platform.bat` on Windows). Distribution archives are in `build/distributions`, including `team-platform-0.1.0.zip`. The delivery branch remains `daniel/l5-completion` with owning-lane and non-author review pending.
 
 ### Other-lane verification
 

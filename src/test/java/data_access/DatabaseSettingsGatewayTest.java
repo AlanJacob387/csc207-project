@@ -49,7 +49,8 @@ class DatabaseSettingsGatewayTest {
 
     @Test
     void aConfiguredUrlThatIsRefusedIsReportedAsAFailureWhenTheCurrentUrlIsRead() {
-        Assumptions.assumeTrue(System.getenv(DatabaseConfig.URL_VARIABLE) == null,
+        Assumptions.assumeTrue(System.getenv(DatabaseConfig.URL_VARIABLE) == null
+                        && System.getenv(DatabaseConfig.OLD_URL_VARIABLE) == null,
                 "the environment would be read first");
         final String url = System.getProperty(DatabaseConfig.URL_PROPERTY);
         final String key = System.getProperty(DatabaseConfig.KEY_PROPERTY);

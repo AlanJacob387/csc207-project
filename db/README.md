@@ -37,6 +37,14 @@ must never be shipped in a desktop application.
 Open the **SQL Editor**, paste the whole of [`schema.sql`](schema.sql), and run
 it. It is safe to re-run.
 
+Besides the tables, the schema creates one function, `save_event_with_notification`.
+The app saves every event through it, so an event change and its entry in the
+notifications feed are written in one transaction. A project set up before the
+function was added must run `schema.sql` again. Until then, creating, editing or
+cancelling an event fails with "The database has no save_event_with_notification
+function. Run db/schema.sql again in the Supabase SQL Editor." Reads are not
+affected.
+
 A `404 Not Found` on every table means one of two things, and [`probe.ps1`](probe.ps1)
 tells them apart:
 

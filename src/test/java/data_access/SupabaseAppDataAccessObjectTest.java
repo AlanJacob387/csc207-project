@@ -258,6 +258,9 @@ class SupabaseAppDataAccessObjectTest {
             + "\"playerUsername\":\"player1\",\"eventId\":\"e1\",\"reason\":\"Appointment\","
             + "\"submittedAt\":\"2026-11-23T09:00\"}";
 
+    /** The route of the function that saves an event and its notification together. */
+    private static final String SAVE_EVENT = "/rest/v1/rpc/save_event_with_notification";
+
     private static Event game() {
         return new Event("e1", "t1", Event.EventType.GAME,
                 LocalDateTime.of(2026, 11, 30, 18, 0), "Gym A", "Bears");
@@ -292,37 +295,43 @@ class SupabaseAppDataAccessObjectTest {
     }
 
     @Test
-    void aNewEventIsUpsertedOnTheEventIdAndRecordedForTheNotificationFeed() {
+    void aNewEventAndItsNotificationAreSavedInOneRequest() {
         routeBodies.put("/rest/v1/teams", "[" + TEAM_ROW + "]");
 
         store.saveEvent(game());
 
-        assertEquals(4, recorded.size(), "read the old event, read the team, write the event, write the note");
+        assertEquals(3, recorded.size(), "read the old event, read the team, then one write");
+        assertEquals("/rest/v1/events", recorded.get(0).path);
+        assertEquals("/rest/v1/teams", recorded.get(1).path);
         final Recorded write = recorded.get(2);
         assertEquals("POST", write.method);
-        assertEquals("/rest/v1/events", write.path);
-        assertEquals("on_conflict=eventId", write.query);
-        assertEquals("GAME", new JSONObject(write.body).getString("type"));
+        assertEquals(SAVE_EVENT, write.path);
+        assertEquals("sb_publishable_test", write.apikey);
 
-        final Recorded note = recorded.get(3);
-        assertEquals("POST", note.method);
-        assertEquals("/rest/v1/event_notifications", note.path);
-        assertNull(note.query, "a strict insert: a repeated id is an error, not a replacement");
-        final JSONObject body = new JSONObject(note.body);
-        assertEquals("CREATED", body.getString("changeType"));
-        assertEquals("e1", body.getString("eventId"));
-        assertTrue(body.getString("message").startsWith("Falcons game scheduled"), body.getString("message"));
+        final JSONObject args = new JSONObject(write.body);
+        final JSONObject event = args.getJSONObject("event_row");
+        assertEquals("e1", event.getString("eventId"));
+        assertEquals("GAME", event.getString("type"));
+        assertEquals("2026-11-30T18:00", event.getString("dateTime"));
+        final JSONObject note = args.getJSONObject("notification_row");
+        assertEquals("CREATED", note.getString("changeType"));
+        assertEquals("e1", note.getString("eventId"));
+        assertTrue(note.getString("message").startsWith("Falcons game scheduled"), note.getString("message"));
+        assertTrue(recorded.stream().noneMatch(call -> call.path.endsWith("event_notifications")),
+                "the notification must not be written on its own");
     }
 
     @Test
-    void savingAnEventWithoutChangingItRecordsNothing() {
+    void savingAnEventWithoutChangingItSendsNoNotification() {
         routeBodies.put("/rest/v1/events", "[" + EVENT_ROW + "]");
         routeBodies.put("/rest/v1/teams", "[" + TEAM_ROW + "]");
 
         store.saveEvent(game());
 
         assertEquals(3, recorded.size());
-        assertTrue(recorded.stream().noneMatch(call -> call.path.endsWith("event_notifications")));
+        final JSONObject args = new JSONObject(recorded.get(2).body);
+        assertTrue(args.has("event_row"));
+        assertFalse(args.has("notification_row"), "nothing changed, so there is nothing to record");
     }
 
     @Test
@@ -334,34 +343,63 @@ class SupabaseAppDataAccessObjectTest {
 
         store.updateEvent(cancelled);
 
-        assertEquals("CANCELLED", new JSONObject(recorded.get(3).body).getString("changeType"));
+        final JSONObject args = new JSONObject(recorded.get(2).body);
+        assertTrue(args.getJSONObject("event_row").getBoolean("cancelled"));
+        assertEquals("CANCELLED", args.getJSONObject("notification_row").getString("changeType"));
     }
 
     @Test
-    void anEventThatWasSavedButNotRecordedSaysSo() {
+    void aRefusedEventSaveIsReportedAndNothingElseIsWritten() {
         routeBodies.put("/rest/v1/teams", "[" + TEAM_ROW + "]");
-        routeStatuses.put("/rest/v1/event_notifications", 500);
+        routeStatuses.put(SAVE_EVENT, 500);
+        routeBodies.put(SAVE_EVENT, "{\"message\":\"insert failed\"}");
 
         final IllegalStateException refused = assertThrows(IllegalStateException.class,
                 () -> store.saveEvent(game()));
 
-        assertTrue(refused.getMessage().startsWith("The event was saved, but its notification"),
+        assertTrue(refused.getMessage().startsWith("The database rejected the event save: HTTP 500"),
                 refused.getMessage());
-        assertEquals("/rest/v1/events", recorded.get(2).path, "the event itself was written first");
+        assertEquals(3, recorded.size(), "one write, which the database undoes as a whole");
     }
 
     @Test
     void aDuplicateNotificationIsReportedLikeAnyOtherRefusedWrite() {
         routeBodies.put("/rest/v1/teams", "[" + TEAM_ROW + "]");
-        routeStatuses.put("/rest/v1/event_notifications", 409);
-        routeBodies.put("/rest/v1/event_notifications",
-                "{\"code\":\"23505\",\"message\":\"duplicate key value\"}");
+        routeStatuses.put(SAVE_EVENT, 409);
+        routeBodies.put(SAVE_EVENT, "{\"code\":\"23505\",\"message\":\"duplicate key value\"}");
 
         final IllegalStateException refused = assertThrows(IllegalStateException.class,
                 () -> store.saveEvent(game()));
 
-        assertTrue(refused.getMessage().startsWith("The event was saved, but its notification"),
+        assertTrue(refused.getMessage().contains("HTTP 409"),
                 "a 409 must reach the message the event use cases show: " + refused.getMessage());
+    }
+
+    @Test
+    void aDatabaseWithoutTheSaveFunctionSaysToRunTheSchemaAgain() {
+        routeBodies.put("/rest/v1/teams", "[" + TEAM_ROW + "]");
+        routeStatuses.put(SAVE_EVENT, 404);
+        routeBodies.put(SAVE_EVENT, "{\"code\":\"PGRST202\",\"message\":\"Could not find the function\"}");
+
+        final IllegalStateException refused = assertThrows(IllegalStateException.class,
+                () -> store.saveEvent(game()));
+
+        assertEquals("The database has no save_event_with_notification function. "
+                + "Run db/schema.sql again in the Supabase SQL Editor.", refused.getMessage());
+    }
+
+    @Test
+    void anEventWithABadlyWrittenDateIsReportedAsUnreadable() {
+        respond(200, "[" + EVENT_ROW.replace("2026-11-30T18:00", "30/11/2026 6pm") + "]");
+
+        final IllegalStateException one = assertThrows(IllegalStateException.class,
+                () -> store.getEvent("e1"));
+        final IllegalStateException all = assertThrows(IllegalStateException.class,
+                () -> store.getAllEvents());
+
+        assertTrue(one.getMessage().contains("holds an event that cannot be read"), one.getMessage());
+        assertTrue(one.getMessage().contains("30/11/2026 6pm"), one.getMessage());
+        assertTrue(all.getMessage().contains("holds an event that cannot be read"), all.getMessage());
     }
 
     @Test

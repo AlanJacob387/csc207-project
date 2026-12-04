@@ -15,8 +15,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
-import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -43,19 +41,14 @@ import interface_adapter.view_event_details.ViewEventDetailsViewModel;
  * Three use cases share this view (view details, edit, cancel), each with its
  * own controller and view model. Whether the buttons show is only a
  * convenience; the edit and cancel interactors check permission themselves.
+ *
+ * Colours, fonts and controls come from {@link UiStyle}, laid out like the
+ * New team and New account forms that open over the Roster and Manage Users pages.
  */
 public class EventDetailsView extends JPanel implements PropertyChangeListener {
 
     private static final DateTimeFormatter FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-    private static final Color INK = UiStyle.INK;
-    private static final Color INK_MUTED = UiStyle.MUTED;
-    private static final Color ERROR = UiStyle.DANGER;
-    private static final Color SUCCESS = UiStyle.SUCCESS;
-    private static final Font FONT_TITLE = UiStyle.font(Font.BOLD, 24);
-    private static final Font FONT_LABEL = UiStyle.font(Font.BOLD, 13);
-    private static final Font FONT_VALUE = UiStyle.font(Font.PLAIN, 14);
 
     private static final String READ_CARD = "read";
     private static final String EDIT_CARD = "edit";
@@ -67,15 +60,15 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
     private CancelEventController cancelController;
     private CancelEventViewModel cancelViewModel;
 
-    private final JLabel titleLabel = new JLabel(" ");
-    private final JLabel cancelledLabel = new JLabel("CANCELLED");
+    private final JLabel titleLabel = UiStyle.label(" ", Font.BOLD, 18, UiStyle.INK);
+    private final JLabel cancelledLabel = UiStyle.label("CANCELLED", Font.BOLD, 12, UiStyle.DANGER);
     private final JLabel teamValue = valueLabel();
     private final JLabel dateValue = valueLabel();
     private final JLabel timeValue = valueLabel();
     private final JLabel locationValue = valueLabel();
     private final JLabel opponentCaption = captionLabel("Opponent");
     private final JLabel opponentValue = valueLabel();
-    private final JLabel statusLabel = new JLabel(" ");
+    private final MessageBanner statusBanner = new MessageBanner();
 
     private final JTextField dateTimeField = UiStyle.field(new JTextField(16));
     private final JTextField locationField = UiStyle.field(new JTextField(16));
@@ -83,10 +76,11 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
 
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
-    private final JPanel readContent = new JPanel(new BorderLayout(0, 14));
+    private final JPanel readContent = new JPanel(new BorderLayout(0, UiStyle.px(16)));
     private EventWeatherPanel weatherPanel;
     private final JButton editButton = UiStyle.secondaryButton("Edit");
-    private final JButton cancelEventButton = UiStyle.outlinedButton("Cancel event", UiStyle.DANGER_BORDER, UiStyle.DANGER);
+    private final JButton cancelEventButton =
+            UiStyle.outlinedButton("Cancel event", UiStyle.DANGER_BORDER, UiStyle.DANGER);
     private final JButton saveButton = UiStyle.primaryButton("Save");
     private final JButton discardButton = UiStyle.secondaryButton("Discard");
 
@@ -108,22 +102,17 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
         this.detailsViewModel = detailsViewModel;
         detailsViewModel.addPropertyChangeListener(this);
 
-        setLayout(new BorderLayout(0, 16));
+        setLayout(new BorderLayout(0, UiStyle.px(20)));
         setBackground(Color.WHITE);
-        setBorder(BorderFactory.createEmptyBorder(20, 24, 16, 24));
+        setBorder(UiStyle.pad(28, 28, 24, 28));
 
-        final JPanel heading = new JPanel();
-        heading.setOpaque(false);
-        heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
-        titleLabel.setFont(FONT_TITLE);
-        titleLabel.setForeground(INK);
-        cancelledLabel.setFont(FONT_LABEL);
-        cancelledLabel.setForeground(ERROR);
+        final JPanel heading = UiStyle.stack();
         heading.add(titleLabel);
+        heading.add(UiStyle.gap(4));
         heading.add(cancelledLabel);
         add(heading, BorderLayout.NORTH);
 
-        final JPanel rows = new JPanel(new GridLayout(0, 2, 12, 8));
+        final JPanel rows = new JPanel(new GridLayout(0, 2, UiStyle.px(16), UiStyle.px(10)));
         rows.setOpaque(false);
         rows.add(captionLabel("Team"));
         rows.add(teamValue);
@@ -136,20 +125,21 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
         rows.add(opponentCaption);
         rows.add(opponentValue);
 
-        final JPanel form = new JPanel(new GridLayout(0, 2, 12, 8));
-        form.setOpaque(false);
+        final JPanel form = new UiStyle.Column(384);
         dateTimeField.setName("eventEditDateTime");
         locationField.setName("eventEditLocation");
         opponentField.setName("eventEditOpponent");
-        form.add(captionLabel("Date/time (yyyy-MM-dd HH:mm)"));
-        form.add(dateTimeField);
-        final JLabel locationCaption = captionLabel("Venue street address");
-        locationCaption.setLabelFor(locationField);
-        form.add(locationCaption);
+        form.add(UiStyle.fieldBlock("Date and time", dateTimeField));
+        form.add(UiStyle.gap(6));
+        form.add(UiStyle.label("Written as yyyy-MM-dd HH:mm, for example 2026-11-01 18:00.",
+                Font.PLAIN, 12, UiStyle.MUTED));
+        form.add(UiStyle.gap(14));
+        form.add(UiStyle.fieldBlock("Venue street address", locationField));
         locationField.setToolTipText("Enter the street number, street name, and city for weather forecasts.");
-        form.add(locationField);
-        form.add(captionLabel("Opponent (games only)"));
-        form.add(opponentField);
+        form.add(UiStyle.gap(14));
+        form.add(UiStyle.fieldBlock("Opponent", opponentField));
+        form.add(UiStyle.gap(6));
+        form.add(UiStyle.label("Games only.", Font.PLAIN, 12, UiStyle.MUTED));
 
         // Top-aligned wrappers so the shorter form doesn't stretch its rows to
         // the height of the details card.
@@ -160,13 +150,11 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
         body.add(topAligned(form), EDIT_CARD);
         add(body, BorderLayout.CENTER);
 
-        final JPanel footer = new JPanel(new BorderLayout(0, 8));
+        final JPanel footer = new JPanel(new BorderLayout(0, UiStyle.px(10)));
         footer.setOpaque(false);
-        statusLabel.setFont(FONT_VALUE);
-        footer.add(statusLabel, BorderLayout.NORTH);
+        footer.add(statusBanner, BorderLayout.NORTH);
 
-        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        buttons.setOpaque(false);
+        final JPanel buttons = UiStyle.clear(new FlowLayout(FlowLayout.RIGHT, UiStyle.px(10), 0));
         editButton.addActionListener(e -> startEditing());
         cancelEventButton.addActionListener(e -> onCancelEvent());
         saveButton.addActionListener(e -> onSave());
@@ -182,6 +170,7 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
         add(footer, BorderLayout.SOUTH);
 
         updateControls();
+        UiStyle.relayoutWhenShown(this);
     }
 
     /**
@@ -398,8 +387,19 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
     }
 
     private void showStatus(String message, boolean isError) {
-        statusLabel.setText(message.isEmpty() ? " " : message);
-        statusLabel.setForeground(isError ? ERROR : SUCCESS);
+        if (message.isEmpty()) {
+            statusBanner.clear();
+        }
+        else if (isError) {
+            statusBanner.showError(message);
+        }
+        else {
+            statusBanner.showSuccess(message);
+        }
+        if (dialog != null) {
+            // The banner takes room only while it has a message, so fit the dialog to it.
+            dialog.pack();
+        }
     }
 
     private static JPanel topAligned(JPanel inner) {
@@ -410,16 +410,10 @@ public class EventDetailsView extends JPanel implements PropertyChangeListener {
     }
 
     private static JLabel captionLabel(String text) {
-        final JLabel label = new JLabel(text);
-        label.setFont(FONT_LABEL);
-        label.setForeground(INK_MUTED);
-        return label;
+        return UiStyle.label(text.toUpperCase(java.util.Locale.ROOT), Font.BOLD, 12, UiStyle.MUTED);
     }
 
     private static JLabel valueLabel() {
-        final JLabel label = new JLabel(" ");
-        label.setFont(FONT_VALUE);
-        label.setForeground(INK);
-        return label;
+        return UiStyle.label(" ", Font.PLAIN, 14, UiStyle.INK);
     }
 }

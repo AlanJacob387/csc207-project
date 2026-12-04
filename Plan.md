@@ -15,7 +15,7 @@
 
 | Lane | Owner | Theme | Owns (packages / pages) | User stories | Priority |
 |------|-------|-------|--------------------------|--------------|----------|
-| L1 | Alan | Scheduling & events | `create_event` (existing), `view_schedule`, `export_schedule`, event details/edit/cancel, `CalendarView`, `IcsExporter`, `AppBuilder` | 1, 3 (view half), 5 (trigger) | P0 |
+| L1 | Alan | Scheduling & events | `create_event` (existing), `view_schedule`, `export_schedule`, event details/edit/cancel, `CalendarView`, `IcsCalendarFormatter` and the `ScheduleFileWriter` gateway interface (both in `use_case/export_schedule`), `FileScheduleWriter` (in `data_access`), `AppBuilder` | 1, 3 (view half) | P0 |
 | L2 | Aidan | Attendance & stats | `record_attendance`, `view_stats`, `AttendanceRecord`, stats entities, "My Stats" page | 2, 4 | P0 / P1 |
 | L3 | Andy | Accounts & auth | `login`, `signup`, `logout`, `change_password`, `manage_users`, the `CurrentUserInterface` port, `AppShell` role filtering, build file | 8 | P0 (login) / P2 (admin) |
 | L4 | Aarav | Teams & roster | `manage_teams`, roster page, parent↔child linking, entity model owner | 7, 6 (link half) | P0 / P1 |
@@ -104,7 +104,7 @@ Every interaction a user can trigger is its own Clean Architecture slice: its ow
 
 Nothing can be built in parallel until persistence, navigation and roles are real, so **all five lanes take one blocker each**. Lanes L1, L2, L4 and L5 are unblocked from day two because they work against the frozen entity contracts plus an in-memory fake.
 
-**Progress (2026-10-29):** 7 of 10 tasks done - 1.0, 1.2, 1.3, 1.4, 1.5, 1.6, 1.9. Still open: 1.1 (decision gate), 1.7 (Documentation.md skeleton), 1.8 (create_event tests).
+**Progress (2026-10-29):** 7 of 10 tasks done - 1.0, 1.2, 1.3, 1.4, 1.5, 1.6, 1.9. Still open: 1.1 (decision gate), 1.7 (Documentation.md skeleton), 1.8 (create_event tests). **Update (2026-12-04):** L1's share of 1.7 (layer and package diagram, package map) is now done.
 
 | ID | Task (breakdown unit) | Use cases | Owner | Depends on | Deliverable | Due | Done |
 |----|----------------------|------|-------|------------|-------------|-----|------|
@@ -123,7 +123,7 @@ Nothing can be built in parallel until persistence, navigation and roles are rea
 
 ## Sprint 2 — Scheduling, RSVP and attendance (Thu 2026-11-05 → Wed 2026-11-11)
 
-**Progress (2026-11-02):** 1 of 10 done - 2.10 (`logout`, built ahead of schedule as part of the account refactor). The rest not started.
+**Progress (2026-11-02):** 1 of 10 done - 2.10 (`logout`, built ahead of schedule as part of the account refactor). The rest not started. **Update (2026-12-04):** L1's tasks 2.1, 2.2 and 2.3 are done.
 
 | ID | Task | Use cases | Owner | Depends on | Deliverable | Due | Done |
 |----|------|------|-------|------------|-------------|-----|------|
@@ -142,7 +142,7 @@ Nothing can be built in parallel until persistence, navigation and roles are rea
 
 ## Sprint 3 — Stats, rosters and communications (Thu 2026-11-12 → Wed 2026-11-18)
 
-**Progress (2026-11-23):** 2 of 12 done - 3.10 (`change_password`) and 3.5 (`manage_users`). The rest not started.
+**Progress (2026-11-23):** 2 of 12 done - 3.10 (`change_password`) and 3.5 (`manage_users`). The rest not started. **Update (2026-12-04):** L1's task 3.6 and L1's share of 3.8 are done.
 
 | ID | Task | Use cases | Owner | Depends on | Deliverable | Due | Done |
 |----|------|------|-------|------------|-------------|-----|------|

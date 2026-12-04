@@ -10,6 +10,7 @@ import org.json.JSONObject;
 import entity.Announcement;
 import entity.AbsenceNotice;
 import entity.AttendanceRecord;
+import entity.RsvpRecord;
 import entity.Event;
 import entity.EventNotification;
 import entity.ParentPlayerLink;
@@ -55,6 +56,7 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
     private static final String TEAMS = "teams";
     private static final String EVENTS = "events";
     private static final String ATTENDANCE = "attendance";
+    private static final String RSVPS = "rsvps";
     private static final String ANNOUNCEMENTS = "announcements";
     private static final String PARENT_LINKS = "parent_links";
     private static final String ABSENCE_NOTICES = "absence_notices";
@@ -309,6 +311,125 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
             records.add(PostgrestClient.mapRow(rows, i, EntityJsonMapper::attendanceFromJson,
                     "an attendance record"));
         }
+        return records;
+    }
+
+    /** Saves an entire roster in one database transaction. */
+    @Override
+    public void saveAttendanceRoster(
+            String eventId, List<AttendanceRecord> records) {
+        final JSONArray rows = new JSONArray();
+        final java.util.Set<String> players = new java.util.HashSet<>();
+
+        for (AttendanceRecord record : records) {
+            if (!eventId.equals(record.getEventId())) {
+                throw new IllegalArgumentException(
+                        "Attendance record belongs to a different event.");
+            }
+            if (!players.add(record.getPlayerUsername())) {
+                throw new IllegalArgumentException(
+                        "Duplicate player in attendance roster.");
+            }
+
+            rows.put(EntityJsonMapper.toJson(record));
+        }
+
+        client.upsertMany(ATTENDANCE, "eventId,playerUsername", rows);
+    }
+
+    /** Retrieves one player's attendance for a particular event. */
+    @Override
+    public AttendanceRecord getAttendanceRecord(
+            String eventId, String username) {
+        if (eventId == null || username == null
+                || eventId.isEmpty() || username.isEmpty()) {
+            return null;
+        }
+
+        final HttpUrl.Builder url = client.tableUrl(ATTENDANCE)
+                .addQueryParameter("select", PostgrestClient.SELECT_ALL);
+
+        client.where(url, "eventId", eventId);
+        client.where(url, "playerUsername", username);
+        url.addQueryParameter("limit", "1");
+
+        final JSONArray rows = client.get(
+                url.build(), "the attendance record read");
+
+        return rows.isEmpty() ? null
+                : PostgrestClient.mapRow(rows, 0,
+                        EntityJsonMapper::attendanceFromJson,
+                        "an attendance record");
+    }
+
+    /** Retrieves all attendance records belonging to one player. */
+    @Override
+    public List<AttendanceRecord> getAttendanceForPlayer(String username) {
+        final List<AttendanceRecord> records = new ArrayList<>();
+
+        if (username == null || username.isEmpty()) {
+            return records;
+        }
+
+        final JSONArray rows = client.selectWhere(
+                ATTENDANCE, "playerUsername", username, 0);
+
+        for (int i = 0; i < rows.length(); i++) {
+            records.add(PostgrestClient.mapRow(rows, i,
+                    EntityJsonMapper::attendanceFromJson,
+                    "an attendance record"));
+        }
+
+        return records;
+    }
+
+    /** Corrects an existing attendance record without creating a new one. */
+    @Override
+    public void updateAttendanceRecord(AttendanceRecord record) {
+        final JSONObject columns = new JSONObject()
+                .put("status", record.getStatus().name())
+                .put("statsNotes", record.getStatsNotes() == null
+                        ? JSONObject.NULL : record.getStatsNotes());
+
+        final int changed = client.updateMatching(
+                ATTENDANCE,
+                java.util.Map.of(
+                        "eventId", record.getEventId(),
+                        "playerUsername", record.getPlayerUsername()),
+                columns,
+                "the attendance correction");
+
+        if (changed == 0) {
+            throw new IllegalStateException(
+                    "Attendance record does not exist.");
+        }
+    }
+
+    /** Saves or replaces a player's RSVP for an event. */
+    @Override
+    public void saveRsvp(RsvpRecord record) {
+        client.upsert(RSVPS, "eventId,playerUsername",
+                EntityJsonMapper.toJson(record));
+    }
+
+    /** Retrieves every RSVP response for an event. */
+    @Override
+    public List<RsvpRecord> getRsvpsForEvent(String eventId) {
+        final List<RsvpRecord> records = new ArrayList<>();
+
+        if (eventId == null || eventId.isEmpty()) {
+            return records;
+        }
+
+        final JSONArray rows = client.selectWhere(
+                RSVPS, "eventId", eventId, 0);
+
+        for (int i = 0; i < rows.length(); i++) {
+            records.add(PostgrestClient.mapRow(rows, i,
+                    EntityJsonMapper::rsvpFromJson,
+                    "an RSVP record"));
+        }
+
         return records;
     }
 

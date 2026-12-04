@@ -45,7 +45,7 @@ Photon resolves the street address using OpenStreetMap data. Open-Meteo receives
 - **API-Ninjas (Exercises)** — https://api-ninjas.com/api/exercises — drill suggestions for practice plans (free key in a header).
 
 ### Where data lives
-- **Shared:** accounts, teams, events, attendance, announcements, event-change notifications, parent links and absence notices live in the Supabase database above, so every device that connects with the same project sees the same data.
+- **Shared:** accounts, teams, events, attendance, RSVP responses, announcements, event-change notifications, parent links and absence notices live in the Supabase database above, so every device that connects with the same project sees the same data.
 - **Local fallback:** with no database configured the app uses `data/app-data.json` (git-ignored), which is also what the unit tests use. Each machine has its own copy. The sign-in page always shows which store is active.
 - **Connection settings are per user and per machine**, outside the repository: `%USERPROFILE%\.team\database.properties` on Windows, `~/.team/database.properties` on macOS and Linux. A file saved in the old `.team-sports` folder is still read until a new one is saved.
 - **If a store is not usable the app says so.** A database that cannot be reached leaves the app on the sign-in page with the reason instead of switching to the local file, and a `data/app-data.json` that cannot be loaded is kept beside the new file as `app-data.json.corrupt-<timestamp>` while the app starts empty.
@@ -68,7 +68,7 @@ The L5 features below are implemented on `daniel/l5-completion` and await teamma
 | Parent absence notices | Daniel (L5) | Linked parents submit or update a reason for an upcoming event. Coaches read notices for their teams |
 | Parent links | Aarav's L4 dependency, implemented here for the requested parent features | Admins link and unlink existing parent/player accounts. Links also authorize parent calendar, announcement, and notification reads |
 | Weather | Daniel (L5) | Address and date forecasts for coaches, event forecasts, and upcoming-event rain flags |
-| Attendance, RSVP, history, stats | Aidan (L2) | Work remains on a separate branch under review |
+| Attendance, RSVP, history, stats | Aidan (L2) | Integrated with local and hosted persistence in PR #11; verified against the shared Supabase project; awaiting final review and merge |
 | Roster management | Aarav (L4) | Admins create teams, assign active coaches, and add or remove active players on the **Roster** page. Coaches see the teams they coach |
 
 ## Delivery checks — November 23, 2026

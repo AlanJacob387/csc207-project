@@ -151,6 +151,22 @@ final class PostgrestClient {
                 .build(), "the write to " + table);
     }
 
+    /** Inserts or updates multiple rows in one database request. */
+    void upsertMany(String table, String conflictColumns, JSONArray rows) {
+        if (rows.isEmpty()) {
+            return;
+        }
+
+        final HttpUrl url = tableUrl(table)
+                .addQueryParameter("on_conflict", conflictColumns)
+                .build();
+
+        execute(request(url)
+                .post(RequestBody.create(rows.toString(), JSON))
+                .header("Prefer", "resolution=merge-duplicates,return=minimal")
+                .build(), "the bulk write to " + table);
+    }
+
     /**
      * Changes some columns of the rows where one column has a value, and says how
      * many rows that was.
@@ -171,6 +187,23 @@ final class PostgrestClient {
         final HttpUrl url = where(tableUrl(table).addQueryParameter("select", column),
                 column, value).build();
         return parseArray(execute(request(url)
+                .patch(RequestBody.create(columns.toString(), JSON))
+                .header("Prefer", "return=representation")
+                .build(), what)).length();
+    }
+
+    /** Updates rows matching all supplied equality filters. */
+    int updateMatching(String table,
+                    java.util.Map<String, String> equals,
+                    JSONObject columns, String what) {
+        HttpUrl.Builder url = tableUrl(table)
+                .addQueryParameter("select", SELECT_ALL);
+
+        for (java.util.Map.Entry<String, String> match : equals.entrySet()) {
+            url = where(url, match.getKey(), match.getValue());
+        }
+
+        return parseArray(execute(request(url.build())
                 .patch(RequestBody.create(columns.toString(), JSON))
                 .header("Prefer", "return=representation")
                 .build(), what)).length();

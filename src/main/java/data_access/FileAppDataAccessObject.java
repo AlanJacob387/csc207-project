@@ -16,20 +16,19 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import entity.Announcement;
 import entity.AbsenceNotice;
+import entity.Announcement;
 import entity.AttendanceRecord;
 import entity.Event;
 import entity.EventNotification;
 import entity.ParentPlayerLink;
 import entity.Role;
+import entity.RsvpRecord;
 import entity.Team;
 import entity.User;
 import use_case.accounts.DuplicateUsernameException;
@@ -62,6 +61,7 @@ public class FileAppDataAccessObject implements AppDataStore {
     private static final String TEAMS = "teams";
     private static final String EVENTS = "events";
     private static final String ATTENDANCE = "attendance";
+    private static final String RSVPS = "rsvps";
     private static final String ANNOUNCEMENTS = "announcements";
     private static final String PARENT_LINKS = "parentLinks";
     private static final String ABSENCE_NOTICES = "absenceNotices";
@@ -77,6 +77,7 @@ public class FileAppDataAccessObject implements AppDataStore {
     private final Map<String, Team> teams = new LinkedHashMap<>();
     private final Map<String, Event> events = new LinkedHashMap<>();
     private final List<AttendanceRecord> attendance = new ArrayList<>();
+    private final List<RsvpRecord> rsvps = new ArrayList<>();
     private final Map<String, Announcement> announcements = new LinkedHashMap<>();
     private final Map<List<String>, ParentPlayerLink> parentLinks = new LinkedHashMap<>();
     private final Map<String, AbsenceNotice> absenceNotices = new LinkedHashMap<>();
@@ -419,19 +420,50 @@ public class FileAppDataAccessObject implements AppDataStore {
     // Attendance (Record Attendance use case)
     // ------------------------------------------------------------------
 
-    /**
-     * Saves one player's attendance for one event, replacing any earlier record
-     * for the same player and event.
-     *
-     * @param record the record to save
-     */
+    /** Returns an independent copy of a mutable attendance record. */
+    private static AttendanceRecord copyAttendance(AttendanceRecord record) {
+        final AttendanceRecord copy = new AttendanceRecord(
+                record.getEventId(),
+                record.getPlayerUsername(),
+                record.getStatus());
+        copy.setStatsNotes(record.getStatsNotes());
+        return copy;
+    }
+
+    /** Saves one player's attendance record. */
     public synchronized void saveAttendance(AttendanceRecord record) {
+        saveAttendanceRoster(record.getEventId(), List.of(record));
+    }
+
+    /** Saves a roster atomically while preserving historical attendance. */
+    public synchronized void saveAttendanceRoster(
+            String eventId, List<AttendanceRecord> records) {
+        final List<AttendanceRecord> copies = new ArrayList<>();
+        final java.util.Set<String> players = new java.util.HashSet<>();
+
+        for (AttendanceRecord record : records) {
+            if (!eventId.equals(record.getEventId())) {
+                throw new IllegalArgumentException(
+                        "Attendance record belongs to a different event.");
+            }
+            if (!players.add(record.getPlayerUsername())) {
+                throw new IllegalArgumentException(
+                        "Duplicate player in attendance roster.");
+            }
+            copies.add(copyAttendance(record));
+        }
+
+        if (copies.isEmpty()) {
+            return;
+        }
+
         final List<AttendanceRecord> previous = new ArrayList<>(attendance);
-        attendance.removeIf(existing ->
-                existing.getEventId().equals(record.getEventId())
-                        && existing.getPlayerUsername().equals(record.getPlayerUsername()));
-        attendance.add(record);
+
         try {
+            attendance.removeIf(existing ->
+                    eventId.equals(existing.getEventId())
+                            && players.contains(existing.getPlayerUsername()));
+            attendance.addAll(copies);
             persist();
         }
         catch (RuntimeException ex) {
@@ -441,15 +473,78 @@ public class FileAppDataAccessObject implements AppDataStore {
         }
     }
 
-    /**
-     * Returns every attendance record stored for an event.
-     *
-     * @param eventId the event id
-     * @return the matching records
-     */
+    /** Returns independent copies of an event's attendance records. */
     public synchronized List<AttendanceRecord> getAttendanceFor(String eventId) {
         final List<AttendanceRecord> matches = new ArrayList<>();
+
         for (AttendanceRecord record : attendance) {
+            if (record.getEventId().equals(eventId)) {
+                matches.add(copyAttendance(record));
+            }
+        }
+        return matches;
+    }
+
+    /** Retrieves one player's attendance for an event. */
+    public synchronized AttendanceRecord getAttendanceRecord(
+            String eventId, String username) {
+        for (AttendanceRecord record : attendance) {
+            if (record.getEventId().equals(eventId)
+                    && record.getPlayerUsername().equals(username)) {
+                return copyAttendance(record);
+            }
+        }
+        return null;
+    }
+
+    /** Retrieves a player's complete attendance history. */
+    public synchronized List<AttendanceRecord> getAttendanceForPlayer(
+            String username) {
+        final List<AttendanceRecord> matches = new ArrayList<>();
+
+        for (AttendanceRecord record : attendance) {
+            if (record.getPlayerUsername().equals(username)) {
+                matches.add(copyAttendance(record));
+            }
+        }
+        return matches;
+    }
+
+    /** Updates an existing attendance record. */
+    public synchronized void updateAttendanceRecord(AttendanceRecord updated) {
+        if (getAttendanceRecord(updated.getEventId(),
+                updated.getPlayerUsername()) == null) {
+            throw new IllegalStateException(
+                    "Attendance record does not exist.");
+        }
+
+        saveAttendance(updated);
+    }
+
+    /** Saves or replaces a player's RSVP. */
+    public synchronized void saveRsvp(RsvpRecord record) {
+        final List<RsvpRecord> previous = new ArrayList<>(rsvps);
+
+        try {
+            rsvps.removeIf(existing ->
+                    existing.getEventId().equals(record.getEventId())
+                            && existing.getPlayerUsername()
+                                    .equals(record.getPlayerUsername()));
+            rsvps.add(record);
+            persist();
+        }
+        catch (RuntimeException ex) {
+            rsvps.clear();
+            rsvps.addAll(previous);
+            throw ex;
+        }
+    }
+
+    /** Returns all RSVP responses for an event. */
+    public synchronized List<RsvpRecord> getRsvpsForEvent(String eventId) {
+        final List<RsvpRecord> matches = new ArrayList<>();
+
+        for (RsvpRecord record : rsvps) {
             if (record.getEventId().equals(eventId)) {
                 matches.add(record);
             }
@@ -600,7 +695,7 @@ public class FileAppDataAccessObject implements AppDataStore {
     /** Distinguishes a new store from any existing accounts, records or extension data. */
     public synchronized boolean isEmpty() {
         return storedDocument.isEmpty() && users.isEmpty() && teams.isEmpty() && events.isEmpty()
-                && attendance.isEmpty() && announcements.isEmpty() && parentLinks.isEmpty()
+                && attendance.isEmpty() && rsvps.isEmpty() && announcements.isEmpty() && parentLinks.isEmpty()
                 && absenceNotices.isEmpty() && eventNotifications.isEmpty();
     }
 
@@ -695,6 +790,25 @@ public class FileAppDataAccessObject implements AppDataStore {
                         attendanceJson.getJSONObject(i)));
             }
 
+            final JSONArray rsvpJson = arrayOrEmpty(root, RSVPS);
+            for (int i = 0; i < rsvpJson.length(); i++) {
+                final JSONObject row = rsvpJson.getJSONObject(i);
+                final RsvpRecord record = new RsvpRecord(
+                        row.getString("eventId"),
+                        row.getString("playerUsername"),
+                        RsvpRecord.Response.valueOf(row.getString("response")));
+
+                if (rsvps.stream().anyMatch(existing ->
+                        existing.getEventId().equals(record.getEventId())
+                                && existing.getPlayerUsername()
+                                        .equals(record.getPlayerUsername()))) {
+                    throw new InvalidStoreException(
+                            "Duplicate RSVP in " + file);
+                }
+
+                rsvps.add(record);
+            }
+
             final JSONArray announcementsJson = arrayOrEmpty(root, ANNOUNCEMENTS);
             for (int i = 0; i < announcementsJson.length(); i++) {
                 final Announcement announcement = EntityJsonMapper.announcementFromJson(
@@ -764,6 +878,7 @@ public class FileAppDataAccessObject implements AppDataStore {
         teams.clear();
         events.clear();
         attendance.clear();
+        rsvps.clear();
         announcements.clear();
         parentLinks.clear();
         absenceNotices.clear();
@@ -827,6 +942,18 @@ public class FileAppDataAccessObject implements AppDataStore {
                     "eventId", "playerUsername"));
         }
         root.put(ATTENDANCE, attendanceJson);
+
+        final JSONArray rsvpJson = new JSONArray();
+        for (RsvpRecord record : rsvps) {
+            final JSONObject row = new JSONObject()
+                    .put("eventId", record.getEventId())
+                    .put("playerUsername", record.getPlayerUsername())
+                    .put("response", record.getResponse().name());
+
+            rsvpJson.put(withStoredFields(
+                    RSVPS, row, "eventId", "playerUsername"));
+        }
+        root.put(RSVPS, rsvpJson);
 
         final JSONArray announcementsJson = new JSONArray();
         for (Announcement announcement : announcements.values()) {

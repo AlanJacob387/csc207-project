@@ -4,35 +4,38 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.awt.Component;
 import java.awt.Container;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
 import javax.swing.JButton;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+
 import org.junit.jupiter.api.Test;
+
 import entity.Event;
 import entity.Role;
 import entity.Team;
 import entity.User;
 import interface_adapter.Session;
-import interface_adapter.view_event_weather.ViewEventWeatherController;
-import interface_adapter.view_event_weather.ViewEventWeatherViewModel;
 import interface_adapter.flag_rain_risk.FlagRainRiskController;
 import interface_adapter.flag_rain_risk.FlagRainRiskViewModel;
+import interface_adapter.view_event_weather.ViewEventWeatherController;
+import interface_adapter.view_event_weather.ViewEventWeatherViewModel;
+import use_case.flag_rain_risk.FlagRainRiskDataAccessInterface;
 import use_case.view_event_weather.ViewEventWeatherDataAccessInterface;
 import use_case.view_event_weather.WeatherForecast;
-import use_case.flag_rain_risk.FlagRainRiskDataAccessInterface;
 import view.EventWeatherPanel;
 import view.RainRiskPanel;
 

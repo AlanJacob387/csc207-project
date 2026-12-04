@@ -8,6 +8,7 @@ import org.json.JSONObject;
 import entity.Announcement;
 import entity.AbsenceNotice;
 import entity.AttendanceRecord;
+import entity.RsvpRecord;
 import entity.Event;
 import entity.EventNotification;
 import entity.ParentPlayerLink;
@@ -219,6 +220,22 @@ public final class EntityJsonMapper {
             record.setStatsNotes(json.getString(STATS_NOTES));
         }
         return record;
+    }
+
+    /** Converts an RSVP record to JSON. */
+    public static JSONObject toJson(RsvpRecord record) {
+        return new JSONObject()
+                .put("eventId", record.getEventId())
+                .put("playerUsername", record.getPlayerUsername())
+                .put("response", record.getResponse().name());
+    }
+
+    /** Rebuilds an RSVP record from JSON. */
+    public static RsvpRecord rsvpFromJson(JSONObject json) {
+        return new RsvpRecord(
+                json.getString("eventId"),
+                json.getString("playerUsername"),
+                RsvpRecord.Response.valueOf(json.getString("response")));
     }
 
     /** Converts a team announcement to JSON. */

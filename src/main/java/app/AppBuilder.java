@@ -1,6 +1,5 @@
 package app;
 
-import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
@@ -8,11 +7,8 @@ import java.time.Clock;
 import java.util.Objects;
 import java.util.Set;
 
-import javax.swing.BorderFactory;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 
 import data_access.AppDataStore;
 import data_access.DatabaseConfig;
@@ -27,24 +23,12 @@ import entity.User;
 import entity.UserFactory;
 import interface_adapter.Session;
 import interface_adapter.ViewManagerModel;
-import interface_adapter.view_notifications.ViewNotificationsController;
-import interface_adapter.view_notifications.ViewNotificationsPresenter;
-import interface_adapter.view_notifications.ViewNotificationsViewModel;
-import interface_adapter.submit_absence_notice.SubmitAbsenceNoticeController;
-import interface_adapter.submit_absence_notice.SubmitAbsenceNoticePresenter;
-import interface_adapter.submit_absence_notice.SubmitAbsenceNoticeViewModel;
-import interface_adapter.view_absence_notices.ViewAbsenceNoticesController;
-import interface_adapter.view_absence_notices.ViewAbsenceNoticesPresenter;
-import interface_adapter.view_absence_notices.ViewAbsenceNoticesViewModel;
-import interface_adapter.link_parent_to_player.LinkParentToPlayerController;
-import interface_adapter.link_parent_to_player.LinkParentToPlayerPresenter;
-import interface_adapter.link_parent_to_player.LinkParentToPlayerViewModel;
-import interface_adapter.view_address_weather.ViewAddressWeatherController;
-import interface_adapter.view_address_weather.ViewAddressWeatherViewModel;
-import interface_adapter.view_event_weather.ViewEventWeatherController;
-import interface_adapter.view_event_weather.ViewEventWeatherViewModel;
-import interface_adapter.flag_rain_risk.FlagRainRiskController;
-import interface_adapter.flag_rain_risk.FlagRainRiskViewModel;
+import interface_adapter.add_player.AddPlayerController;
+import interface_adapter.add_player.AddPlayerPresenter;
+import interface_adapter.add_player.AddPlayerViewModel;
+import interface_adapter.assign_coach.AssignCoachController;
+import interface_adapter.assign_coach.AssignCoachPresenter;
+import interface_adapter.assign_coach.AssignCoachViewModel;
 import interface_adapter.browse_events.BrowseEventsController;
 import interface_adapter.browse_events.BrowseEventsPresenter;
 import interface_adapter.browse_events.BrowseEventsViewModel;
@@ -55,17 +39,31 @@ import interface_adapter.change_password.ChangePasswordController;
 import interface_adapter.change_password.ChangePasswordPresenter;
 import interface_adapter.change_password.ChangePasswordViewModel;
 import interface_adapter.create_event.CreateEventController;
+import interface_adapter.create_event.CreateEventPresenter;
+import interface_adapter.create_event.CreateEventViewModel;
+import interface_adapter.create_team.CreateTeamController;
+import interface_adapter.create_team.CreateTeamPresenter;
+import interface_adapter.create_team.CreateTeamViewModel;
 import interface_adapter.database_settings.DatabaseSettingsController;
 import interface_adapter.database_settings.DatabaseSettingsPresenter;
 import interface_adapter.database_settings.DatabaseSettingsViewModel;
-import interface_adapter.create_event.CreateEventPresenter;
-import interface_adapter.create_event.CreateEventViewModel;
+import interface_adapter.edit_attendance.EditAttendanceController;
+import interface_adapter.edit_attendance.EditAttendancePresenter;
+import interface_adapter.edit_attendance.EditAttendanceViewModel;
 import interface_adapter.edit_event.EditEventController;
 import interface_adapter.edit_event.EditEventPresenter;
 import interface_adapter.edit_event.EditEventViewModel;
 import interface_adapter.export_schedule.ExportScheduleController;
 import interface_adapter.export_schedule.ExportSchedulePresenter;
 import interface_adapter.export_schedule.ExportScheduleViewModel;
+import interface_adapter.flag_rain_risk.FlagRainRiskController;
+import interface_adapter.flag_rain_risk.FlagRainRiskViewModel;
+import interface_adapter.link_parent_to_player.LinkParentToPlayerController;
+import interface_adapter.link_parent_to_player.LinkParentToPlayerPresenter;
+import interface_adapter.link_parent_to_player.LinkParentToPlayerViewModel;
+import interface_adapter.list_available_events.ListAvailableEventsController;
+import interface_adapter.list_available_events.ListAvailableEventsPresenter;
+import interface_adapter.list_available_events.ListAvailableEventsViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
 import interface_adapter.login.LoginViewModel;
@@ -81,26 +79,63 @@ import interface_adapter.manage_users.ReactivateUserController;
 import interface_adapter.post_announcement.PostAnnouncementController;
 import interface_adapter.post_announcement.PostAnnouncementPresenter;
 import interface_adapter.post_announcement.PostAnnouncementViewModel;
+import interface_adapter.record_attendance.RecordAttendanceController;
+import interface_adapter.record_attendance.RecordAttendancePresenter;
+import interface_adapter.record_attendance.RecordAttendanceViewModel;
+import interface_adapter.remove_player.RemovePlayerController;
+import interface_adapter.remove_player.RemovePlayerPresenter;
+import interface_adapter.remove_player.RemovePlayerViewModel;
+import interface_adapter.rsvp.RsvpController;
+import interface_adapter.rsvp.RsvpPresenter;
+import interface_adapter.rsvp.RsvpViewModel;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
+import interface_adapter.submit_absence_notice.SubmitAbsenceNoticeController;
+import interface_adapter.submit_absence_notice.SubmitAbsenceNoticePresenter;
+import interface_adapter.submit_absence_notice.SubmitAbsenceNoticeViewModel;
+import interface_adapter.view_absence_notices.ViewAbsenceNoticesController;
+import interface_adapter.view_absence_notices.ViewAbsenceNoticesPresenter;
+import interface_adapter.view_absence_notices.ViewAbsenceNoticesViewModel;
 import interface_adapter.view_announcements.ViewAnnouncementsController;
 import interface_adapter.view_announcements.ViewAnnouncementsPresenter;
 import interface_adapter.view_announcements.ViewAnnouncementsViewModel;
-import use_case.accounts.DuplicateUsernameException;
+import interface_adapter.view_attendance_history.ViewAttendanceHistoryController;
+import interface_adapter.view_attendance_history.ViewAttendanceHistoryPresenter;
+import interface_adapter.view_attendance_history.ViewAttendanceHistoryViewModel;
 import interface_adapter.view_event_details.ViewEventDetailsController;
 import interface_adapter.view_event_details.ViewEventDetailsPresenter;
 import interface_adapter.view_event_details.ViewEventDetailsViewModel;
+import interface_adapter.view_event_weather.ViewEventWeatherController;
+import interface_adapter.view_event_weather.ViewEventWeatherViewModel;
+import interface_adapter.view_notifications.ViewNotificationsController;
+import interface_adapter.view_notifications.ViewNotificationsPresenter;
+import interface_adapter.view_notifications.ViewNotificationsViewModel;
+import interface_adapter.view_roster.ViewRosterController;
+import interface_adapter.view_roster.ViewRosterPresenter;
+import interface_adapter.view_roster.ViewRosterViewModel;
 import interface_adapter.view_schedule.ViewScheduleController;
 import interface_adapter.view_schedule.ViewSchedulePresenter;
 import interface_adapter.view_schedule.ViewScheduleViewModel;
+import interface_adapter.view_stats.ViewStatsController;
+import interface_adapter.view_stats.ViewStatsPresenter;
+import interface_adapter.view_stats.ViewStatsViewModel;
+import interface_adapter.view_address_weather.ViewAddressWeatherController;
+import interface_adapter.view_address_weather.ViewAddressWeatherViewModel;
+import use_case.accounts.DuplicateUsernameException;
+import use_case.add_player.AddPlayerInteractor;
+import use_case.assign_coach.AssignCoachInteractor;
 import use_case.browse_events.BrowseEventsInteractor;
 import use_case.cancel_event.CancelEventInteractor;
 import use_case.change_password.ChangePasswordInteractor;
 import use_case.create_event.CreateEventInteractor;
+import use_case.create_team.CreateTeamInteractor;
+import use_case.database_settings.DatabaseSettingsInteractor;
+import use_case.edit_attendance.EditAttendanceInteractor;
 import use_case.edit_event.EditEventInteractor;
 import use_case.export_schedule.ExportScheduleInteractor;
-import use_case.database_settings.DatabaseSettingsInteractor;
+import use_case.link_parent_to_player.LinkParentToPlayerInteractor;
+import use_case.list_available_events.ListAvailableEventsInteractor;
 import use_case.login.LoginInteractor;
 import use_case.logout.LogoutInteractor;
 import use_case.manage_users.ChangeUserRoleInteractor;
@@ -109,54 +144,42 @@ import use_case.manage_users.DeactivateUserInteractor;
 import use_case.manage_users.ListAccountsInteractor;
 import use_case.manage_users.ReactivateUserInteractor;
 import use_case.post_announcement.PostAnnouncementInteractor;
+import use_case.record_attendance.RecordAttendanceInteractor;
+import use_case.remove_player.RemovePlayerInteractor;
+import use_case.rsvp.RsvpInteractor;
 import use_case.signup.SignupInteractor;
-import use_case.view_announcements.ViewAnnouncementsInteractor;
-import use_case.view_event_details.ViewEventDetailsInteractor;
-import use_case.view_schedule.ViewScheduleInteractor;
-import use_case.view_notifications.ViewNotificationsInteractor;
 import use_case.submit_absence_notice.SubmitAbsenceNoticeInteractor;
 import use_case.view_absence_notices.ViewAbsenceNoticesInteractor;
-import use_case.link_parent_to_player.LinkParentToPlayerInteractor;
-import interface_adapter.assign_coach.AssignCoachController;
-import interface_adapter.assign_coach.AssignCoachPresenter;
-import interface_adapter.assign_coach.AssignCoachViewModel;
-import interface_adapter.create_team.CreateTeamController;
-import interface_adapter.create_team.CreateTeamPresenter;
-import interface_adapter.create_team.CreateTeamViewModel;
-import interface_adapter.add_player.AddPlayerController;
-import interface_adapter.add_player.AddPlayerPresenter;
-import interface_adapter.add_player.AddPlayerViewModel;
-import interface_adapter.remove_player.RemovePlayerController;
-import interface_adapter.remove_player.RemovePlayerPresenter;
-import interface_adapter.remove_player.RemovePlayerViewModel;
-import interface_adapter.view_roster.ViewRosterController;
-import interface_adapter.view_roster.ViewRosterPresenter;
-import interface_adapter.view_roster.ViewRosterViewModel;
-import use_case.assign_coach.AssignCoachInteractor;
-import use_case.create_team.CreateTeamInteractor;
-import use_case.add_player.AddPlayerInteractor;
-import use_case.remove_player.RemovePlayerInteractor;
+import use_case.view_announcements.ViewAnnouncementsInteractor;
+import use_case.view_attendance_history.ViewAttendanceHistoryInteractor;
+import use_case.view_event_details.ViewEventDetailsInteractor;
+import use_case.view_notifications.ViewNotificationsInteractor;
 import use_case.view_roster.ViewRosterInteractor;
-import view.RosterView;
+import use_case.view_schedule.ViewScheduleInteractor;
+import use_case.view_stats.ViewStatsInteractor;
+import use_case.view_event_weather.EventWeatherGateway;
+import view.AbsenceNoticesView;
 import view.AnnouncementsView;
 import view.AppShell;
-import view.ChangePasswordView;
 import view.CalendarView;
+import view.ChangePasswordView;
 import view.CreateEventView;
 import view.DatabaseSettingsView;
 import view.EventDetailsView;
+import view.EventWeatherPanel;
 import view.EventsListView;
 import view.LoginView;
 import view.ManageUsersView;
+import view.MyStatsView;
+import view.NotificationsView;
+import view.ParentLinksView;
+import view.RainRiskPanel;
+import view.RecordAttendanceView;
+import view.RosterView;
+import view.RsvpView;
 import view.SignupView;
 import view.ViewManager;
-import view.NotificationsView;
-import view.AbsenceNoticesView;
-import view.ParentLinksView;
-import view.EventWeatherPanel;
-import view.RainRiskPanel;
 import view.WeatherView;
-import use_case.view_event_weather.EventWeatherGateway;
 
 /**
  * Builds the whole application through a chain of add... methods, so Main
@@ -295,8 +318,6 @@ public class AppBuilder {
         appShell.addPage("Calendar", calendarView);
         eventsListView = new EventsListView();
         appShell.addPage("Events", eventsListView);
-        appShell.addPage("My Stats",
-                placeholder("My Stats - TODO (view_stats use case)"), Role.PLAYER);
 
         viewManager.register(ViewManager.APP, appShell);
         return this;
@@ -350,7 +371,97 @@ public class AppBuilder {
                 new CreateEventInteractor(dataAccess, presenter, session));
 
         appShell.addPage("New Event",
-                pad(new CreateEventView(controller, createEventViewModel)), Role.COACH);
+                new CreateEventView(controller, createEventViewModel),
+                Role.COACH);
+        
+        return this;
+    }
+
+
+    /** Adds the unified coach attendance page. */
+    public AppBuilder addRecordAttendanceUseCase() {
+        final RecordAttendanceViewModel recordModel = new RecordAttendanceViewModel();
+        final RecordAttendanceController recordController = new RecordAttendanceController(
+                new RecordAttendanceInteractor(dataAccess,
+                        new RecordAttendancePresenter(recordModel), session));
+        final EditAttendanceViewModel editModel = new EditAttendanceViewModel();
+        final EditAttendanceController editController = new EditAttendanceController(
+                new EditAttendanceInteractor(dataAccess,
+                        new EditAttendancePresenter(editModel), session));
+        final ListAvailableEventsViewModel eventModel = new ListAvailableEventsViewModel();
+        final ListAvailableEventsController eventsController = new ListAvailableEventsController(
+                new ListAvailableEventsInteractor(dataAccess,
+                        new ListAvailableEventsPresenter(eventModel), session));
+        appShell.addPage("Attendance", new RecordAttendanceView(
+                recordController, recordModel, editController, editModel, session,
+                eventsController, eventModel), Role.COACH);
+        return this;
+    }
+
+    /**
+     * Adds the Roster page with the create team, assign coach, add player,
+     * remove player and view roster use cases. Admins and coaches see the page. Call it after addAppShell().
+     *
+     * @return this builder, so the calls can be chained
+     */
+    public AppBuilder addRosterUseCases() {
+        final CreateTeamViewModel createTeamViewModel = new CreateTeamViewModel();
+        final AssignCoachViewModel assignCoachViewModel = new AssignCoachViewModel();
+        final AddPlayerViewModel addPlayerViewModel = new AddPlayerViewModel();
+        final RemovePlayerViewModel removePlayerViewModel = new RemovePlayerViewModel();
+        final ViewRosterViewModel viewRosterViewModel = new ViewRosterViewModel();
+
+        final CreateTeamController createTeamController = new CreateTeamController(
+                new CreateTeamInteractor(dataAccess, new CreateTeamPresenter(createTeamViewModel)),
+                session);
+        final AssignCoachController assignCoachController = new AssignCoachController(
+                new AssignCoachInteractor(dataAccess, new AssignCoachPresenter(assignCoachViewModel)),
+                session);
+        final AddPlayerController addPlayerController = new AddPlayerController(
+                new AddPlayerInteractor(dataAccess, new AddPlayerPresenter(addPlayerViewModel)),
+                session);
+        final RemovePlayerController removePlayerController = new RemovePlayerController(
+                new RemovePlayerInteractor(dataAccess, new RemovePlayerPresenter(removePlayerViewModel)),
+                session);
+        final ViewRosterController viewRosterController = new ViewRosterController(
+                new ViewRosterInteractor(dataAccess, new ViewRosterPresenter(viewRosterViewModel)),
+                session);
+
+        appShell.addPage("Roster", new RosterView(createTeamController, createTeamViewModel,
+                assignCoachController, assignCoachViewModel,
+                addPlayerController, addPlayerViewModel,
+                removePlayerController, removePlayerViewModel,
+                viewRosterController, viewRosterViewModel, session),
+                Role.ADMIN, Role.COACH);
+        return this;
+    }
+
+    /** Adds event RSVPs and coach read-only response list. */
+    public AppBuilder addRsvpUseCase() {
+        final RsvpViewModel vm = new RsvpViewModel();
+        final RsvpController controller = new RsvpController(
+                new RsvpInteractor(dataAccess, new RsvpPresenter(vm), session));
+        final ListAvailableEventsViewModel eventVm = new ListAvailableEventsViewModel();
+        final ListAvailableEventsController listController = new ListAvailableEventsController(
+                new ListAvailableEventsInteractor(dataAccess,
+                        new ListAvailableEventsPresenter(eventVm), session));
+        appShell.addPage("RSVP", new RsvpView(
+                controller, vm, session, listController, eventVm),
+                Role.PLAYER, Role.COACH);
+        return this;
+    }
+
+    /** Adds player-only history and summary, each backed by a separate use case. */
+    public AppBuilder addMyStatsUseCases() {
+        final ViewAttendanceHistoryViewModel history = new ViewAttendanceHistoryViewModel();
+        final ViewStatsViewModel stats = new ViewStatsViewModel();
+        final ViewAttendanceHistoryController historyController = new ViewAttendanceHistoryController(
+                new ViewAttendanceHistoryInteractor(dataAccess,
+                        new ViewAttendanceHistoryPresenter(history), session));
+        final ViewStatsController statsController = new ViewStatsController(
+                new ViewStatsInteractor(dataAccess, new ViewStatsPresenter(stats), session));
+        appShell.addPage("My Stats", new MyStatsView(historyController, history,
+                statsController, stats, session), Role.PLAYER);
         return this;
     }
 
@@ -613,44 +724,6 @@ public class AppBuilder {
     }
 
     /**
-     * Adds the Roster page with the create team, assign coach, add player,
-     * remove player and view roster use cases. Admins and coaches see the page. Call it after addAppShell().
-     *
-     * @return this builder, so the calls can be chained
-     */
-    public AppBuilder addRosterUseCases() {
-        final CreateTeamViewModel createTeamViewModel = new CreateTeamViewModel();
-        final AssignCoachViewModel assignCoachViewModel = new AssignCoachViewModel();
-        final AddPlayerViewModel addPlayerViewModel = new AddPlayerViewModel();
-        final RemovePlayerViewModel removePlayerViewModel = new RemovePlayerViewModel();
-        final ViewRosterViewModel viewRosterViewModel = new ViewRosterViewModel();
-
-        final CreateTeamController createTeamController = new CreateTeamController(
-                new CreateTeamInteractor(dataAccess, new CreateTeamPresenter(createTeamViewModel)),
-                session);
-        final AssignCoachController assignCoachController = new AssignCoachController(
-                new AssignCoachInteractor(dataAccess, new AssignCoachPresenter(assignCoachViewModel)),
-                session);
-        final AddPlayerController addPlayerController = new AddPlayerController(
-                new AddPlayerInteractor(dataAccess, new AddPlayerPresenter(addPlayerViewModel)),
-                session);
-        final RemovePlayerController removePlayerController = new RemovePlayerController(
-                new RemovePlayerInteractor(dataAccess, new RemovePlayerPresenter(removePlayerViewModel)),
-                session);
-        final ViewRosterController viewRosterController = new ViewRosterController(
-                new ViewRosterInteractor(dataAccess, new ViewRosterPresenter(viewRosterViewModel)),
-                session);
-
-        appShell.addPage("Roster", new RosterView(createTeamController, createTeamViewModel,
-                assignCoachController, assignCoachViewModel,
-                addPlayerController, addPlayerViewModel,
-                removePlayerController, removePlayerViewModel,
-                viewRosterController, viewRosterViewModel, session),
-                Role.ADMIN, Role.COACH);
-        return this;
-    }
-
-    /**
      * Builds the window, ready to be made visible. The login page is shown first.
      *
      * @return the application window
@@ -847,22 +920,4 @@ public class AppBuilder {
         }
     }
 
-    /** Wraps a form view with breathing room so it doesn''t stretch edge to edge. */
-    private static JPanel pad(JPanel inner) {
-        final JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBackground(java.awt.Color.WHITE);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(32, 48, 32, 48));
-        wrapper.add(inner, BorderLayout.NORTH);
-        return wrapper;
-    }
-
-    /** Temporary page until the matching use case is implemented. */
-    private static JPanel placeholder(String text) {
-        final JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(java.awt.Color.WHITE);
-        final JLabel label = new JLabel(text, SwingConstants.CENTER);
-        label.setForeground(new java.awt.Color(130, 138, 148));
-        panel.add(label, BorderLayout.CENTER);
-        return panel;
-    }
 }

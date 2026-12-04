@@ -1110,7 +1110,7 @@ sign-in page, paste the project URL and publishable key, test and save
   section.** A malformed or duplicated record in the parent-link, absence-notice or
   notification sections moves the whole file to `app-data.json.corrupt-<timestamp>`
   and starts empty, like a file that cannot be parsed, instead of stopping startup.
-- City forecasts can differ from conditions at an exact venue. Events outside the 16-day window and missing provider values show unavailable weather.
+- Event forecasts use the venue street address. An unmatched address, a date outside the 16-day window, or missing provider values show unavailable weather.
 - Parent relationships are currently admin-controlled. The original invite/accept design remains a separate L4 product choice.
 
 ## 7. API notes
@@ -1408,18 +1408,21 @@ sequenceDiagram
     participant I as Weather or rain-risk interactor
     participant D as Authorized event data port
     participant G as OpenMeteoWeatherGateway
-    participant API as Open-Meteo public endpoints
+    participant Geo as Photon
+    participant API as Open-Meteo
     participant P as Presenter and view model
     Reader->>V: Check weather or Check rain risk
     V->>C: Request forecast or authorized event overview
     C->>W: Start work away from Swing event thread
     W->>I: Execute use case
     I->>D: Verify current role, event, roster, and parent links
-    I->>G: Request city or coordinates and event date
+    I->>G: Request forecast for the street address and event date
     alt Forecast is at most 15 minutes old
         G-->>I: Return cached forecast
     else Lookup requires a refresh
-        G->>API: Resolve city if needed and request 16-day forecast
+        G->>Geo: Resolve the street address if needed
+        Geo-->>G: Address and coordinates or unavailable
+        G->>API: Request a 16-day forecast when the address resolves
         alt Usable response
             API-->>G: Daily temperature and precipitation probability
             G->>G: Validate values and cache available days
@@ -1480,11 +1483,11 @@ Create a fresh demo file before the presentation. Use an unused destination, bec
 
 All accounts use password `pw`. The dataset has 15 accounts, three announcements, one example absence notice, eight parent/player relationships, and 42 upcoming events over the next 14 days. Event IDs follow `demo-<teamId>-<day>`, where day 1 is tomorrow relative to seeding.
 
-| Team | Coach | Players | City and first event |
+| Team | Coach | Players | Venue address and first event |
 |---|---|---|---|
-| Toronto Hawks (`demo-team`) | `coach1` | `player1`–`player3` | Toronto, Ontario, `demo-demo-team-1` at 18:00 tomorrow |
-| Ottawa Bears (`north-team`) | `coach2` | `player4`–`player6` | Ottawa, Ontario, `demo-north-team-1` at 19:00 tomorrow |
-| Hamilton Falcons (`south-team`) | `coach1` | `player7`–`player8` | Hamilton, Ontario, `demo-south-team-1` at 20:00 tomorrow |
+| Toronto Hawks (`demo-team`) | `coach1` | `player1`–`player3` | 55 Harbord Street, Toronto, ON. `demo-demo-team-1` at 18:00 tomorrow |
+| Ottawa Bears (`north-team`) | `coach2` | `player4`–`player6` | 2020 Ogilvie Road, Ottawa, ON. `demo-north-team-1` at 19:00 tomorrow |
+| Hamilton Falcons (`south-team`) | `coach1` | `player7`–`player8` | 25 Hester Street, Hamilton, ON. `demo-south-team-1` at 20:00 tomorrow |
 
 The links pair `parent1` with `player1`/`player2`, `parent2` with `player3`/`player4`, `parent3` with `player5`/`player6`, and `parent4` with `player7`/`player8`. `admin1` manages links. The example absence is from `parent1` for `player1` at `demo-demo-team-2`.
 
@@ -1495,7 +1498,7 @@ The links pair `parent1` with `player1`/`player2`, `parent2` with `player3`/`pla
 | 1:25–2:15 | Sign in as `parent1`. Open Announcements and Notifications. In Absence notices choose `player1` and that first event, submit “Medical appointment”, then resubmit “Medical appointment confirmed” | The parent sees the team's post and change history. One notice displays the updated reason |
 | 2:15–2:50 | Sign in as `coach1` and open Absence notices | The feed identifies the parent, child, event, submission time, and updated reason for the coach's team |
 | 2:50–3:25 | Sign in as `player1`, open Calendar, Announcements, and Notifications | Only the player's team data appears, with the updated event time and new post |
-| 3:25–4:25 | Open the first Toronto event, press Check weather, then open Weather and press Check rain risk | A forecast, a labelled cached result, or an explicit unavailable state appears. Measured flags are reflected in Calendar and Events. City or coordinates can correct an ambiguous venue |
+| 3:25–4:25 | Open the first Toronto event and choose Check weather. Sign in as `coach1`, open Weather, and check a street address for a future date. Choose Check rain risk | Event details uses the venue address. The coach can look up an address for a date before scheduling an event. Calendar and Events show measured flags |
 | 4:25–5:00 | Restart using the same demo path and sign in as `parent1` | The updated notice, post, event time, and persisted change history survive reopening |
 
-For the weather step, use a network connection and an event within the 16-day window. A failed lookup may show a labelled stale forecast if the process has a usable cached result. Otherwise show the unavailable message and continue the local communication flow. The API panel credits Open-Meteo under CC BY 4.0. Avoid reseeding the presentation file between steps, since the demo is intended to show persistence.
+For the weather step, use a network connection and a date within the 16-day window. A failed lookup may show a labelled stale forecast if the process has a usable cached result. Otherwise show the unavailable message and continue the local communication flow. The weather views credit OpenStreetMap contributors for addresses and Open-Meteo under CC BY 4.0 for forecasts. Reuse the presentation file between steps to show persistence.

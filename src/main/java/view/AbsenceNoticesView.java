@@ -1,19 +1,15 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.HierarchyEvent;
 import java.time.format.DateTimeFormatter;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 import entity.Role;
@@ -36,11 +32,11 @@ public class AbsenceNoticesView extends JPanel {
     private final JComboBox<EventOption> events = new JComboBox<>();
     private final JTextArea reason = new JTextArea(3, 40);
     private final JTextArea feed = new JTextArea();
-    private final JLabel loadFeedback = new JLabel(" ");
-    private final JLabel submitFeedback = new JLabel(" ");
-    private final JPanel childControls = new JPanel(new FlowLayout(FlowLayout.LEFT));
-    private final JPanel composer = new JPanel(new BorderLayout(0, 8));
-    private final JButton submit = new JButton("Save absence notice");
+    private final JLabel loadFeedback = CommunicationPageStyle.feedback();
+    private final JLabel submitFeedback = CommunicationPageStyle.feedback();
+    private final JPanel childControls = UiStyle.fieldBlock("Child", children);
+    private final JPanel composer = CommunicationPageStyle.card();
+    private final JButton submit = UiStyle.primaryButton("Save absence notice");
     private boolean updating;
 
     public AbsenceNoticesView(SubmitAbsenceNoticeController submitController,
@@ -52,18 +48,10 @@ public class AbsenceNoticesView extends JPanel {
         this.viewController = viewController;
         this.viewModel = viewModel;
         this.session = session;
-        setLayout(new BorderLayout(0, 14));
-        setBackground(Color.WHITE);
-        setBorder(BorderFactory.createEmptyBorder(28, 36, 28, 36));
-        add(buildHeader(), BorderLayout.NORTH);
-        feed.setName("absenceFeed");
-        feed.setEditable(false);
-        feed.setLineWrap(true);
-        feed.setWrapStyleWord(true);
-        feed.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-        feed.getAccessibleContext().setAccessibleName("Absence notice history");
-        add(new JScrollPane(feed), BorderLayout.CENTER);
-        add(buildComposer(), BorderLayout.SOUTH);
+        final JPanel content = ScrollablePage.addTo(this, 16);
+        content.add(buildHeader(), BorderLayout.NORTH);
+        content.add(CommunicationPageStyle.feed(feed, "absenceFeed", "Absence notice history"), BorderLayout.CENTER);
+        content.add(buildComposer(), BorderLayout.SOUTH);
         viewModel.addPropertyChangeListener(event -> render());
         submitViewModel.addPropertyChangeListener(event -> renderSubmission());
         session.addPropertyChangeListener(event -> resetForSession());
@@ -76,20 +64,9 @@ public class AbsenceNoticesView extends JPanel {
     }
 
     private JPanel buildHeader() {
-        final JPanel header = new JPanel(new BorderLayout(0, 10));
-        header.setOpaque(false);
-        final JLabel title = new JLabel("Absence notices");
-        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 26));
-        header.add(title, BorderLayout.NORTH);
-        final JPanel controls = new JPanel(new BorderLayout());
-        controls.setOpaque(false);
-        childControls.setOpaque(false);
         children.setName("absenceChild");
-        children.setPreferredSize(new Dimension(260, 30));
-        final JLabel childLabel = new JLabel("Child");
-        childLabel.setLabelFor(children);
-        childControls.add(childLabel);
-        childControls.add(children);
+        UiStyle.dropDown(children, 260, 36);
+        children.setFont(UiStyle.font(Font.PLAIN, 14));
         children.addActionListener(event -> {
             if (!updating) {
                 reason.setText("");
@@ -97,39 +74,25 @@ public class AbsenceNoticesView extends JPanel {
                 refresh();
             }
         });
-        controls.add(childControls, BorderLayout.WEST);
-        final JButton refresh = new JButton("Refresh");
+        final JButton refresh = UiStyle.secondaryButton("Refresh");
         refresh.addActionListener(event -> refresh());
-        controls.add(refresh, BorderLayout.EAST);
-        header.add(controls, BorderLayout.CENTER);
-        loadFeedback.putClientProperty("html.disable", true);
-        header.add(loadFeedback, BorderLayout.SOUTH);
-        return header;
+        return CommunicationPageStyle.header("Absence notices", refresh, childControls, loadFeedback);
     }
 
     private JPanel buildComposer() {
-        composer.setOpaque(false);
-        final JPanel eventRow = new JPanel(new BorderLayout(8, 0));
-        eventRow.setOpaque(false);
-        final JLabel label = new JLabel("Upcoming event");
-        label.setLabelFor(events);
         events.setName("absenceEvent");
-        eventRow.add(label, BorderLayout.WEST);
-        eventRow.add(events, BorderLayout.CENTER);
-        composer.add(eventRow, BorderLayout.NORTH);
-        final JPanel reasonPanel = new JPanel(new BorderLayout(0, 4));
-        reasonPanel.setOpaque(false);
-        final JLabel reasonLabel = new JLabel("Reason for absence");
-        reasonLabel.setLabelFor(reason);
+        UiStyle.dropDown(events, 420, 36);
+        events.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiStyle.px(36)));
+        events.setFont(UiStyle.font(Font.PLAIN, 14));
+        composer.add(UiStyle.fieldBlock("Upcoming event", events), BorderLayout.NORTH);
         reason.setName("absenceReason");
-        reason.setLineWrap(true);
-        reason.setWrapStyleWord(true);
+        final JPanel reasonPanel = UiStyle.clear(new BorderLayout(0, UiStyle.px(6)));
+        final JLabel reasonLabel = UiStyle.label("Reason for absence", Font.BOLD, 13, UiStyle.INK);
+        reasonLabel.setLabelFor(reason);
         reasonPanel.add(reasonLabel, BorderLayout.NORTH);
-        reasonPanel.add(new JScrollPane(reason), BorderLayout.CENTER);
+        reasonPanel.add(CommunicationPageStyle.textScroll(reason), BorderLayout.CENTER);
         composer.add(reasonPanel, BorderLayout.CENTER);
-        final JPanel actions = new JPanel(new BorderLayout(8, 0));
-        actions.setOpaque(false);
-        submitFeedback.putClientProperty("html.disable", true);
+        final JPanel actions = UiStyle.clear(new BorderLayout(UiStyle.px(12), 0));
         actions.add(submitFeedback, BorderLayout.CENTER);
         submit.setName("absenceSubmit");
         submit.addActionListener(event -> {
@@ -187,12 +150,13 @@ public class AbsenceNoticesView extends JPanel {
         submit.setEnabled(data != null && data.canSubmit() && events.getItemCount() > 0);
         if (data == null) {
             feed.setText("");
-            loadFeedback.setText(viewModel.getErrorMessage().isEmpty() ? " " : viewModel.getErrorMessage());
+            CommunicationPageStyle.showFeedback(loadFeedback, viewModel.getErrorMessage(), UiStyle.DANGER);
             return;
         }
-        loadFeedback.setText(data.canSubmit() && data.children().isEmpty()
+        final String feedback = data.canSubmit() && data.children().isEmpty()
                 ? "No linked players. Ask an administrator to link your child."
-                : data.canSubmit() && data.events().isEmpty() ? "No upcoming active events for this child." : " ");
+                : data.canSubmit() && data.events().isEmpty() ? "No upcoming active events for this child." : "";
+        CommunicationPageStyle.showFeedback(loadFeedback, feedback, UiStyle.MUTED);
         final StringBuilder text = new StringBuilder();
         for (var notice : data.notices()) {
             text.append(notice.playerName()).append(" (").append(notice.playerUsername()).append(") — ")
@@ -204,15 +168,19 @@ public class AbsenceNoticesView extends JPanel {
                     .append(notice.reason()).append("\n\n");
         }
         feed.setText(text.length() == 0 ? "No absence notices yet." : text.toString());
+        feed.setForeground(text.length() == 0 ? UiStyle.MUTED : UiStyle.INK);
         feed.setCaretPosition(0);
     }
 
     private void renderSubmission() {
         final var result = submitViewModel.getData();
-        submitFeedback.setText(result == null ? submitViewModel.getErrorMessage() : result.message());
         if (result != null) {
+            CommunicationPageStyle.showFeedback(submitFeedback, result.message(), UiStyle.SUCCESS);
             reason.setText("");
             refresh();
+        }
+        else {
+            CommunicationPageStyle.showFeedback(submitFeedback, submitViewModel.getErrorMessage(), UiStyle.DANGER);
         }
     }
 

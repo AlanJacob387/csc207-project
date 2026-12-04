@@ -59,9 +59,9 @@ public class ViewEventWeatherInteractor implements ViewEventWeatherInputBoundary
                         null, "Choose Check weather to load a forecast.", true);
             }
             else {
-                final String query = input.locationQuery() == null || input.locationQuery().isBlank()
-                        ? storedLocation : input.locationQuery().trim();
-                final WeatherForecast forecast = gateway.getForecast(query, date);
+                final String address = input.address() == null || input.address().isBlank()
+                        ? storedLocation : input.address().trim();
+                final WeatherForecast forecast = gateway.getForecast(address, date);
                 if (!date.equals(forecast.date())) {
                     throw new IllegalStateException("The provider returned a forecast for a different day.");
                 }
@@ -98,7 +98,7 @@ public class ViewEventWeatherInteractor implements ViewEventWeatherInputBoundary
     private Event authorizedEvent(String username, String eventId) {
         final User user = data.get(username);
         final Event event = data.getEvent(eventId);
-        if (user == null || event == null || event.getDateTime() == null) {
+        if (user == null || !user.isActive() || event == null || event.getDateTime() == null) {
             return null;
         }
         final Team team = data.getTeam(event.getTeamId());

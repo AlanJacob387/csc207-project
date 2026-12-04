@@ -47,7 +47,8 @@ public final class DemoDataSeeder {
         for (int i = 1; i <= 8; i++) {
             teams.get(i <= 3 ? 0 : i <= 6 ? 1 : 2).addPlayer("player" + i);
         }
-        final String[] locations = {"Toronto, Ontario", "Ottawa, Ontario", "Hamilton, Ontario"};
+        final String[] locations = {"55 Harbord Street, Toronto, ON", "2020 Ogilvie Road, Ottawa, ON",
+            "25 Hester Street, Hamilton, ON"};
         final LocalDate today = LocalDate.now(clock);
         final LocalDateTime createdAt = LocalDateTime.now(clock);
         final List<Event> events = new ArrayList<>();

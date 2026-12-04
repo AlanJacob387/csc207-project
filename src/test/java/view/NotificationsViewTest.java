@@ -2,6 +2,7 @@ package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -13,8 +14,10 @@ import java.util.List;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
 
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +82,7 @@ class NotificationsViewTest {
                     List.of(row("CREATED", "Private team event"))));
             final JTextArea feed = (JTextArea) named(view, "notificationFeed");
             final JComboBox<?> teams = (JComboBox<?>) named(view, "notificationTeam");
+            final JLabel feedback = (JLabel) named(view, "notificationFeedback");
             assertTrue(feed.getText().contains("Private team event"));
 
             view.reset();
@@ -86,12 +90,16 @@ class NotificationsViewTest {
             assertFalse(feed.getText().contains("Private team event"));
             assertEquals(1, teams.getItemCount());
             assertFalse(teams.isEnabled());
-            model.showError("Sign in to view notifications.");
+            model.showError("<html>Sign in to view notifications.");
             assertEquals("", feed.getText());
             assertEquals(1, teams.getItemCount());
+            assertTrue(feedback.isVisible());
+            assertEquals("<html>Sign in to view notifications.", feedback.getText());
+            assertNull(feedback.getClientProperty(BasicHTML.propertyKey));
             model.showNotifications(new ViewNotificationsOutputData(List.of(new TeamData("b", "Beta")), "", List.of()));
             assertTrue(feed.getText().contains("No event changes"));
             assertFalse(feed.getText().contains("Private team event"));
+            assertFalse(feedback.isVisible());
         });
     }
 

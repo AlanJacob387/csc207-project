@@ -45,7 +45,10 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
         add(typeBox);
         add(new JLabel("Date/time (yyyy-MM-dd HH:mm):"));
         add(dateTimeField);
-        add(new JLabel("Location:"));
+        final JLabel locationLabel = new JLabel("Venue street address");
+        locationLabel.setLabelFor(locationField);
+        add(locationLabel);
+        locationField.setToolTipText("Enter the street number, street name, and city for weather forecasts.");
         add(locationField);
         add(new JLabel("Opponent (games only):"));
         add(opponentField);

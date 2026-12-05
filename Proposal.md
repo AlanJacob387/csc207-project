@@ -1,7 +1,7 @@
-# Team Sports — Feature Proposal
+# TEAM (Team Events and Athlete Management) — Feature Proposal
 
 ## Overview
-Team Sports is a desktop application that keeps a sports team's schedule, attendance, stats and team information in one place. Coaches plan and publish practices and games, players see their commitments and RSVP, parents follow their child's schedule, and admins keep rosters and accounts organised. All four roles share one interface, and each role sees only the pages it needs.
+TEAM is a desktop application that keeps a sports team's schedule, attendance, stats and team information in one place. Coaches plan and publish practices and games, players see their commitments and RSVP, parents follow their child's schedule, and admins keep rosters and accounts organised. All four roles share one interface, and each role sees only the pages it needs.
 
 ## How we're building it (the pattern behind every feature)
 Each feature is one **Clean Architecture vertical slice**: `use_case/<name>/` → `interface_adapter/<name>/` → a view, wired in `AppBuilder`. The slice already exists as a template (`create_event`), and work is split across **5 lanes and 5 sprints**, with a non-author review before anything reaches `main` *(Plan.md → "How this plan is organised", "Lanes and ownership")*.

@@ -304,7 +304,7 @@ public class OpenMeteoWeatherGateway implements EventWeatherGateway {
 
     private String request(HttpUrl url, String service) {
         final Request request = new Request.Builder().url(url)
-                .header("User-Agent", "TeamSports/0.1 (https://github.com/AlanJacob387/csc207-project)").build();
+                .header("User-Agent", "TEAM/0.1 (https://github.com/AlanJacob387/csc207-project)").build();
         try (Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful()) {
                 throw new IllegalStateException(service + " returned HTTP " + response.code() + ". Try again later.");

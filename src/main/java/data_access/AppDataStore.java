@@ -1,6 +1,7 @@
 package data_access;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -13,28 +14,34 @@ import entity.User;
 import use_case.add_player.AddPlayerDataAccessInterface;
 import use_case.assign_coach.AssignCoachDataAccessInterface;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
-import use_case.create_team.CreateTeamDataAccessInterface;
-import use_case.remove_player.RemovePlayerDataAccessInterface;
-import use_case.view_roster.ViewRosterDataAccessInterface;
 import use_case.cancel_event.CancelEventDataAccessInterface;
 import use_case.change_password.ChangePasswordUserDataAccessInterface;
 import use_case.create_event.CreateEventDataAccessInterface;
+import use_case.create_team.CreateTeamDataAccessInterface;
+import use_case.edit_attendance.EditAttendanceDataAccessInterface;
 import use_case.edit_event.EditEventDataAccessInterface;
 import use_case.export_schedule.ExportScheduleDataAccessInterface;
 import use_case.flag_rain_risk.FlagRainRiskDataAccessInterface;
 import use_case.link_parent_to_player.LinkParentToPlayerDataAccessInterface;
+import use_case.list_available_events.ListAvailableEventsDataAccessInterface;
 import use_case.login.LoginUserDataAccessInterface;
 import use_case.manage_users.CreateUserDataAccessInterface;
 import use_case.manage_users.ManageUsersDataAccessInterface;
 import use_case.post_announcement.PostAnnouncementDataAccessInterface;
+import use_case.record_attendance.RecordAttendanceDataAccessInterface;
+import use_case.remove_player.RemovePlayerDataAccessInterface;
+import use_case.rsvp.RsvpDataAccessInterface;
 import use_case.signup.SignupUserDataAccessInterface;
 import use_case.submit_absence_notice.SubmitAbsenceNoticeDataAccessInterface;
 import use_case.view_absence_notices.ViewAbsenceNoticesDataAccessInterface;
 import use_case.view_announcements.ViewAnnouncementsDataAccessInterface;
+import use_case.view_attendance_history.ViewAttendanceHistoryDataAccessInterface;
 import use_case.view_event_details.ViewEventDetailsDataAccessInterface;
 import use_case.view_event_weather.ViewEventWeatherDataAccessInterface;
 import use_case.view_notifications.ViewNotificationsDataAccessInterface;
+import use_case.view_roster.ViewRosterDataAccessInterface;
 import use_case.view_schedule.ViewScheduleDataAccessInterface;
+import use_case.view_stats.ViewStatsDataAccessInterface;
 
 /**
  * Everything the application needs from its store.
@@ -70,6 +77,12 @@ public interface AppDataStore extends
         ViewNotificationsDataAccessInterface,
         ViewEventWeatherDataAccessInterface,
         FlagRainRiskDataAccessInterface,
+        RecordAttendanceDataAccessInterface,
+        EditAttendanceDataAccessInterface,
+        RsvpDataAccessInterface,
+        ViewAttendanceHistoryDataAccessInterface,
+        ViewStatsDataAccessInterface,
+        ListAvailableEventsDataAccessInterface,
         CreateTeamDataAccessInterface,
         AssignCoachDataAccessInterface,
         AddPlayerDataAccessInterface,
@@ -179,6 +192,22 @@ public interface AppDataStore extends
             }
         }
         return matches;
+    }
+
+    /**
+     * Written once here so both stores share the rule. The file store's
+     * getEventsForTeams reads its in-memory map; the hosted store falls back to
+     * the default above, which reads the events table.
+     */
+    @Override
+    default boolean hasActiveEvent(String teamId, Event.EventType type, LocalDateTime dateTime) {
+        for (Event event : getEventsForTeams(List.of(teamId))) {
+            if (!event.isCancelled() && event.getType() == type
+                    && dateTime.equals(event.getDateTime())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

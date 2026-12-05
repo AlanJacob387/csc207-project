@@ -21,12 +21,18 @@ import org.json.JSONObject;
  * Looked up in this order; the first complete pair wins:
  *
  * <ol>
- *   <li>{@code TEAMSPORTS_DB_URL} and {@code TEAMSPORTS_DB_KEY} in the
- *       environment - for CI and for overriding everything else</li>
- *   <li>{@code -Dteamsports.db.url} and {@code -Dteamsports.db.key}</li>
- *   <li>{@code %USERPROFILE%\.team-sports\database.properties}, written by the
- *       in-app settings page so nobody has to open a terminal</li>
+ *   <li>{@code TEAM_DB_URL} and {@code TEAM_DB_KEY} in the environment - for CI
+ *       and for overriding everything else</li>
+ *   <li>{@code -Dteam.db.url} and {@code -Dteam.db.key}</li>
+ *   <li>{@code %USERPROFILE%\.team\database.properties}, written by the in-app
+ *       settings page so nobody has to open a terminal</li>
  * </ol>
+ *
+ * The app was called Team Sports before it was renamed TEAM. The old names
+ * ({@code TEAMSPORTS_DB_URL}, {@code -Dteamsports.db.url}, the
+ * {@code .team-sports} folder) are still read when the new one is not set, so a
+ * setup made before the rename keeps working. New settings are always saved
+ * under the new folder.
  *
  * Nothing is read from the repository: the file lives in the user's home folder,
  * so the publishable key never reaches git. When nothing is configured,
@@ -35,19 +41,34 @@ import org.json.JSONObject;
 public final class DatabaseConfig {
 
     /** Environment variable holding the project URL. */
-    public static final String URL_VARIABLE = "TEAMSPORTS_DB_URL";
+    public static final String URL_VARIABLE = "TEAM_DB_URL";
 
     /** Environment variable holding the publishable key. */
-    public static final String KEY_VARIABLE = "TEAMSPORTS_DB_KEY";
+    public static final String KEY_VARIABLE = "TEAM_DB_KEY";
 
     /** System property holding the project URL. */
-    public static final String URL_PROPERTY = "teamsports.db.url";
+    public static final String URL_PROPERTY = "team.db.url";
 
     /** System property holding the publishable key. */
-    public static final String KEY_PROPERTY = "teamsports.db.key";
+    public static final String KEY_PROPERTY = "team.db.key";
 
     /** Folder, inside the user's home, that holds the saved settings. */
-    public static final String FOLDER = ".team-sports";
+    public static final String FOLDER = ".team";
+
+    /** The URL variable's name before the rename, still read when the new one is unset. */
+    static final String OLD_URL_VARIABLE = "TEAMSPORTS_DB_URL";
+
+    /** The key variable's name before the rename. */
+    static final String OLD_KEY_VARIABLE = "TEAMSPORTS_DB_KEY";
+
+    /** The URL property's name before the rename. */
+    static final String OLD_URL_PROPERTY = "teamsports.db.url";
+
+    /** The key property's name before the rename. */
+    static final String OLD_KEY_PROPERTY = "teamsports.db.key";
+
+    /** The settings folder before the rename, read when the new folder has no file. */
+    static final String OLD_FOLDER = ".team-sports";
 
     /** Name of the saved settings file. */
     public static final String FILE_NAME = "database.properties";
@@ -95,7 +116,7 @@ public final class DatabaseConfig {
      * @throws IllegalStateException if a settings file exists but cannot be read
      */
     public static DatabaseConfig resolve() {
-        return resolve(System.getenv(), System.getProperties(), userFile());
+        return resolve(System.getenv(), System.getProperties(), userFile(), oldUserFile());
     }
 
     /**
@@ -109,26 +130,52 @@ public final class DatabaseConfig {
      */
     static DatabaseConfig resolve(Map<String, String> environment, Properties properties,
                                   Path userFile) {
-        DatabaseConfig config = fromValues(environment.get(URL_VARIABLE),
-                environment.get(KEY_VARIABLE), "environment");
+        return resolve(environment, properties, userFile, null);
+    }
+
+    /**
+     * Finds the connection settings from explicit sources, including the
+     * settings file saved before the rename.
+     *
+     * @param environment the environment variables
+     * @param properties  the system properties
+     * @param userFile    the saved settings file, or null to skip it
+     * @param oldUserFile the file saved before the rename, read only when
+     *                    {@code userFile} does not exist; null to skip it
+     * @return the settings, or null when nothing is configured
+     */
+    static DatabaseConfig resolve(Map<String, String> environment, Properties properties,
+                                  Path userFile, Path oldUserFile) {
+        DatabaseConfig config = fromValues(
+                either(environment.get(URL_VARIABLE), environment.get(OLD_URL_VARIABLE)),
+                either(environment.get(KEY_VARIABLE), environment.get(OLD_KEY_VARIABLE)),
+                "environment");
         if (config != null) {
             return config;
         }
-        config = fromValues(properties.getProperty(URL_PROPERTY),
-                properties.getProperty(KEY_PROPERTY), "system properties");
+        config = fromValues(
+                either(properties.getProperty(URL_PROPERTY), properties.getProperty(OLD_URL_PROPERTY)),
+                either(properties.getProperty(KEY_PROPERTY), properties.getProperty(OLD_KEY_PROPERTY)),
+                "system properties");
         if (config != null) {
             return config;
         }
-        if (userFile != null && Files.isReadable(userFile)) {
+        final Path file = userFile != null && Files.exists(userFile) ? userFile : oldUserFile;
+        if (file != null && Files.isReadable(file)) {
             try {
-                return load(userFile);
+                return load(file);
             }
             catch (IOException ex) {
-                throw new IllegalStateException("Could not read " + userFile + ": "
+                throw new IllegalStateException("Could not read " + file + ": "
                         + ex.getMessage(), ex);
             }
         }
         return null;
+    }
+
+    /** The value under the new name, or under the old one when the new one is blank. */
+    private static String either(String current, String old) {
+        return current == null || current.isBlank() ? old : current;
     }
 
     /**
@@ -202,7 +249,7 @@ public final class DatabaseConfig {
         properties.setProperty(URL_ENTRY, config.getUrl());
         properties.setProperty(KEY_ENTRY, config.getKey());
         try (OutputStream out = Files.newOutputStream(file)) {
-            properties.store(out, "Team Sports database connection");
+            properties.store(out, "TEAM database connection");
         }
         return file;
     }
@@ -214,6 +261,16 @@ public final class DatabaseConfig {
      */
     public static Path userFile() {
         return Path.of(System.getProperty("user.home"), FOLDER, FILE_NAME);
+    }
+
+    /**
+     * The settings file saved before the rename, still read when the new one
+     * does not exist.
+     *
+     * @return the file inside the user's home folder
+     */
+    static Path oldUserFile() {
+        return Path.of(System.getProperty("user.home"), OLD_FOLDER, FILE_NAME);
     }
 
     /**

@@ -1,6 +1,8 @@
 package view;
 
-import java.awt.GridLayout;
+import java.awt.BorderLayout;
+import java.awt.Font;
+import java.awt.GridBagLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.time.LocalDate;
@@ -10,7 +12,7 @@ import java.time.format.DateTimeParseException;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JLabel;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
@@ -37,13 +39,13 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
     private final CreateEventController controller;
     private final CreateEventViewModel viewModel;
 
-    private final JTextField teamIdField = new JTextField(20);
-    private final JComboBox<String> typeBox = new JComboBox<>(new String[]{"PRACTICE", "GAME"});
-    private final JTextField dateTimeField = new JTextField(defaultDateTime(), 20);
-    private final JTextField locationField = new JTextField(20);
-    private final JTextField opponentField = new JTextField(20);
-    private final JLabel statusLabel = new JLabel(" ");
-    private final JButton createButton = new JButton("Create Event");
+    private final JTextField teamIdField = UiStyle.field(new JTextField(25));
+    private final JComboBox<String> typeBox = new JComboBox<>(new String[] {"PRACTICE", "GAME"});
+    private final JTextField dateTimeField = UiStyle.field(new JTextField(defaultDateTime(), 25));
+    private final JTextField locationField = UiStyle.field(new JTextField(25));
+    private final JTextField opponentField = UiStyle.field(new JTextField(25));
+    private final MessageBanner statusBanner = new MessageBanner();
+    private final JButton createButton = UiStyle.primaryButton("Create Event");
 
     /**
      * Creates the page.
@@ -58,25 +60,74 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
         this.viewModel = viewModel;
         this.viewModel.addPropertyChangeListener(this);
         session.addPropertyChangeListener(this::onSessionChanged);
+        // The heading and the card sit together in the middle of the page, like
+        // the Account page, so a tall window does not leave the form pinned to the top.
+        setLayout(new GridBagLayout());
+        setBackground(UiStyle.PAGE);
+        setBorder(UiStyle.pad(28, 32, 28, 32));
 
-        setLayout(new GridLayout(0, 2, 8, 8));
-        add(new JLabel("Team ID:"));
-        add(teamIdField);
-        add(new JLabel("Type:"));
-        add(typeBox);
-        add(new JLabel("Date/time (yyyy-MM-dd HH:mm):"));
-        add(dateTimeField);
-        final JLabel locationLabel = new JLabel("Venue street address");
-        locationLabel.setLabelFor(locationField);
-        add(locationLabel);
-        locationField.setToolTipText("Enter the street number, street name, and city for weather forecasts.");
-        add(locationField);
-        add(new JLabel("Opponent (games only):"));
-        add(opponentField);
+        final JPanel block = UiStyle.stack();
+        block.add(buildHeader());
+        block.add(UiStyle.gap(20));
+        block.add(buildFormCard());
+        add(block);
 
+        opponentField.setEnabled(false);
+        typeBox.addActionListener(e -> {
+            final boolean game = "GAME".equals(typeBox.getSelectedItem());
+            opponentField.setEnabled(game);
+            if (!game) {
+                opponentField.setText("");
+            }
+        });
         createButton.addActionListener(e -> onCreate());
-        add(createButton);
-        add(statusLabel);
+
+        UiStyle.relayoutWhenShown(this);
+    }
+
+    private JComponent buildHeader() {
+        final JPanel header = UiStyle.stack();
+        header.add(UiStyle.label("New Event", Font.BOLD, 24, UiStyle.INK));
+        header.add(UiStyle.gap(4));
+        header.add(UiStyle.label("Schedule a practice or game for your team.",
+                Font.PLAIN, 14, UiStyle.MUTED));
+        return header;
+    }
+
+    private JComponent buildFormCard() {
+        final JPanel card = new UiStyle.FixedWidthCard(new BorderLayout(), 12, 560);
+        card.setBorder(UiStyle.pad(24, 24, 24, 24));
+
+        typeBox.setFont(UiStyle.font(Font.PLAIN, 14));
+        UiStyle.dropDown(typeBox, 200, 40);
+
+        final JPanel form = UiStyle.stack();
+        form.add(UiStyle.fieldBlock("Team ID", teamIdField));
+        form.add(UiStyle.gap(14));
+        form.add(UiStyle.fieldBlock("Event type", typeBox));
+        form.add(UiStyle.gap(14));
+        form.add(UiStyle.fieldBlock("Date and time", dateTimeField));
+        form.add(UiStyle.gap(6));
+        form.add(UiStyle.label("Written as yyyy-MM-dd HH:mm, for example 2026-11-01 18:00.",
+                Font.PLAIN, 12, UiStyle.MUTED));
+        form.add(UiStyle.gap(14));
+        form.add(UiStyle.fieldBlock("Venue street address", locationField));
+        locationField.setToolTipText("Enter the street number, street name, and city for weather forecasts.");
+        form.add(UiStyle.gap(6));
+        form.add(UiStyle.label("Street number, street name and city, so the forecast can find it.",
+                Font.PLAIN, 12, UiStyle.MUTED));
+        form.add(UiStyle.gap(14));
+        form.add(UiStyle.fieldBlock("Opponent", opponentField));
+        form.add(UiStyle.gap(6));
+        form.add(UiStyle.label("Games only.", Font.PLAIN, 12, UiStyle.MUTED));
+        form.add(UiStyle.gap(18));
+        form.add(statusBanner);
+        form.add(UiStyle.gap(14));
+        createButton.setAlignmentX(LEFT_ALIGNMENT);
+        form.add(createButton);
+
+        card.add(form, BorderLayout.NORTH);
+        return card;
     }
 
     /** Tomorrow at 18:00, so the suggested date is always in the future. */
@@ -108,7 +159,7 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
         dateTimeField.setText(defaultDateTime());
         locationField.setText("");
         opponentField.setText("");
-        statusLabel.setText(" ");
+        statusBanner.clear();
         createButton.setEnabled(true);
         viewModel.clear();
     }
@@ -124,8 +175,9 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
         final LocalDateTime dateTime;
         try {
             dateTime = LocalDateTime.parse(dateTimeField.getText().trim(), FORMAT);
-        } catch (DateTimeParseException ex) {
-            statusLabel.setText("Invalid date/time format.");
+        }
+        catch (DateTimeParseException ex) {
+            statusBanner.showError("Invalid date/time format.");
             createButton.setEnabled(true);
             return;
         }
@@ -187,7 +239,7 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
      * @return the message shown, or a single space
      */
     String status() {
-        return statusLabel.getText();
+        return statusBanner.message();
     }
 
     /**
@@ -205,17 +257,17 @@ public class CreateEventView extends JPanel implements PropertyChangeListener {
         final String error = viewModel.getErrorMessage();
         if (!error.isEmpty()) {
             // Keep what was typed so the coach can correct it.
-            statusLabel.setText(error);
+            statusBanner.showError(error);
             return;
         }
         final String success = viewModel.getSuccessMessage();
         if (!success.isEmpty()) {
-            statusLabel.setText(success);
+            statusBanner.showSuccess(success);
             dateTimeField.setText(defaultDateTime());
             locationField.setText("");
             opponentField.setText("");
             return;
         }
-        statusLabel.setText(" ");
+        statusBanner.clear();
     }
 }

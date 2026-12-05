@@ -1,5 +1,7 @@
 package use_case.create_event;
 
+import java.time.LocalDateTime;
+
 import entity.Event;
 
 /**
@@ -34,4 +36,15 @@ public interface CreateEventDataAccessInterface {
 
     /** Checks the current stored coach role as well as this team's assignment. */
     boolean canManageEvent(String username, String teamId);
+
+    /**
+     * Says whether the team already has an event of this type at this time.
+     * Cancelled events do not count, so a cancelled slot can be booked again.
+     *
+     * @param teamId   the team id
+     * @param type     the event type
+     * @param dateTime the start date and time
+     * @return true if a matching event that is not cancelled is stored
+     */
+    boolean hasActiveEvent(String teamId, Event.EventType type, LocalDateTime dateTime);
 }

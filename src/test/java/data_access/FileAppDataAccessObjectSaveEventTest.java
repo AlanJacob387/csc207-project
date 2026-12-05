@@ -1,6 +1,7 @@
 package data_access;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -60,5 +61,30 @@ class FileAppDataAccessObjectSaveEventTest {
         assertNull(dao.getEvent("unsaved"),
                 "event that was never written to disk is still in memory");
         assertTrue(dao.getAllEvents().isEmpty());
+    }
+
+    /**
+     * hasActiveEvent comes from the default on AppDataStore; this checks it
+     * against the file store's own getEventsForTeams and a reload from disk.
+     */
+    @Test
+    void hasActiveEventMatchesOnlyAnUncancelledEventOfTheSameTeamTypeAndTime() {
+        final Path file = tempDir.resolve("app-data.json");
+        final FileAppDataAccessObject dao = new FileAppDataAccessObject(file);
+        dao.saveTeam(new Team("hawks", "Hawks", "Basketball", "coach1"));
+        dao.saveTeam(new Team("owls", "Owls", "Basketball", "coach2"));
+        dao.saveEvent(game("game-1"));
+
+        final FileAppDataAccessObject reloaded = new FileAppDataAccessObject(file);
+        assertTrue(reloaded.hasActiveEvent("hawks", Event.EventType.GAME, WHEN));
+        assertFalse(reloaded.hasActiveEvent("hawks", Event.EventType.PRACTICE, WHEN));
+        assertFalse(reloaded.hasActiveEvent("hawks", Event.EventType.GAME, WHEN.plusMinutes(30)));
+        assertFalse(reloaded.hasActiveEvent("owls", Event.EventType.GAME, WHEN));
+
+        final Event cancelled = reloaded.getEvent("game-1");
+        cancelled.cancel();
+        reloaded.saveEvent(cancelled);
+
+        assertFalse(reloaded.hasActiveEvent("hawks", Event.EventType.GAME, WHEN));
     }
 }

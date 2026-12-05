@@ -13,8 +13,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -287,7 +285,7 @@ public class LoginView extends JPanel implements PropertyChangeListener {
     /** Standalone preview: run this class directly to see the page. */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            final JFrame frame = new JFrame("Login - Team Sports");
+            final JFrame frame = new JFrame("Login - TEAM");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             final LoginView view = new LoginView();
             view.setStoreDescription("Local file: data/app-data.json");

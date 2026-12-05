@@ -1,9 +1,13 @@
-# Team Sports
+# TEAM (Team Events and Athlete Management)
 
 ## Summary
 
-Team Sports is a desktop application that brings everything a sports team needs into one shared space: schedules, announcements, attendance, performance stats, and roster information. Coaches can plan and publish practices and games with dates, times, and locations, record attendance and player stats after each one, and send updates to the whole team. Players can view their upcoming commitments, RSVP so the coach knows who is attending, and track their own attendance and progress over the season. Parents can follow their child's schedule and submit absence notices ahead of time, so nothing is missed. By supporting multiple sports and multiple roles within a single unified interface, the platform replaces scattered group chats, spreadsheets, and paper sign-ups with one organized place for the whole team.
-
+TEAM is a desktop application that brings everything a sports team needs into one shared space: schedules, announcements, attendance, performance stats, roster information, weather projection, and so on. TEAM replaces the need for scattered group chats, spreadsheets, and paper sign-ups with one organized place for the whole team.
+ 
+- **Coaches** can plan and publish practices and games with dates, times, and locations, record attendance and player stats after each one, and send updates to the whole team. 
+- **Players** can view their upcoming commitments, RSVP so the coach knows who is attending, and track their own attendance and progress over the season. 
+- **Parents** can follow their child's schedule and submit absence notices ahead of time, so nothing is missed. 
+- **Admins** can support multiple sports and multiple roles and manage users and events within a single unified interface.
 *Refer to (`Proposal.md`) for a more detailed description*
 
 ## User stories
@@ -36,24 +40,19 @@ Photon resolves the street address using OpenStreetMap data. Open-Meteo receives
 
 ### Supabase (Postgres + REST) — the shared database (in use)
 - **Documentation:** https://supabase.com/docs/guides/api
-- **How it is used:** accounts, teams, events, attendance and announcements live in a Supabase Postgres database and are read and written through its REST API (PostgREST): a read filters on the key, and a save posts to `?on_conflict=<key>` with `Prefer: resolution=merge-duplicates`. Code: `data_access/SupabaseAppDataAccessObject`; schema in `db/schema.sql`; setup in `db/README.md`. The connection comes from the in-app **Database settings** page (stored in `%USERPROFILE%\.team-sports\database.properties`) or from `TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY`. Only the **publishable** key is used - a secret key bypasses row level security and the app refuses one.
+- **How it is used:** accounts, teams, events, attendance and announcements live in a Supabase Postgres database and are read and written through its REST API (PostgREST): a read filters on the key, and a save posts to `?on_conflict=<key>` with `Prefer: resolution=merge-duplicates`. Code: `data_access/SupabaseAppDataAccessObject`; schema in `db/schema.sql`; setup in `db/README.md`. The connection comes from the in-app **Database settings** page (stored in `%USERPROFILE%\.team\database.properties`) or from `TEAM_DB_URL` / `TEAM_DB_KEY`; the names from before the rename to TEAM (`TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY` and the `.team-sports` folder) still work. Only the **publishable** key is used - a secret key bypasses row level security and the app refuses one.
 - **Called successfully?** **Yes.** First verified against the project on 2026-11-23: all five tables answered `200 []`, and `/rest/v1/` answered `401 Secret API key required`, which is the healthy answer for that route and proves PostgREST is reachable. Live check: `gradlew test -Pnetwork`.
 
-### Ideas we have not called yet
-- **TheSportsDB** — https://www.thesportsdb.com/free_sports_api — link a team to a real pro team and import names or photos (free test key).
-- **Nager.Date** — https://date.nager.at/swagger/index.html — warn when a practice lands on a holiday or long weekend.
-- **API-Ninjas (Exercises)** — https://api-ninjas.com/api/exercises — drill suggestions for practice plans (free key in a header).
 
 ### Where data lives
-- **Shared:** accounts, teams, events, attendance, announcements, event-change notifications, parent links and absence notices live in the Supabase database above, so every device that connects with the same project sees the same data.
+- **Shared:** accounts, teams, events, attendance, RSVP responses, announcements, event-change notifications, parent links and absence notices live in the Supabase database above, so every device that connects with the same project sees the same data.
 - **Local fallback:** with no database configured the app uses `data/app-data.json` (git-ignored), which is also what the unit tests use. Each machine has its own copy. The sign-in page always shows which store is active.
-- **Connection settings are per user and per machine**, outside the repository: `%USERPROFILE%\.team-sports\database.properties` on Windows, `~/.team-sports/database.properties` on macOS and Linux.
+- **Connection settings are per user and per machine**, outside the repository: `%USERPROFILE%\.team\database.properties` on Windows, `~/.team/database.properties` on macOS and Linux. A file saved in the old `.team-sports` folder is still read until a new one is saved.
 - **If a store is not usable the app says so.** A database that cannot be reached leaves the app on the sign-in page with the reason instead of switching to the local file, and a `data/app-data.json` that cannot be loaded is kept beside the new file as `app-data.json.corrupt-<timestamp>` while the app starts empty.
 - **Passwords are stored hashed.** Keep real credentials out of this application anyway, and keep runtime JSON files out of commits.
 
 ### Demo data only
-
-**Put only demo data in the shared database. Do not enter real people's names or details, or a password used anywhere else.** The app checks each user's role itself, but the database does not yet enforce those permissions. Anyone with the project URL and publishable key can bypass the app to read, add and change stored rows, including password hashes and account roles. The demo administrator `admin1` has a published password, so change it or deactivate the account if other people can reach the project. This restriction stays until the database enforces permissions for signed-in users.
+**Put only demo data in the shared database. Do not enter real people's names or details, or a password used anywhere else.**
 
 ## Current features and ownership
 
@@ -68,14 +67,14 @@ The L5 features below are implemented on `daniel/l5-completion` and await teamma
 | Parent absence notices | Daniel (L5) | Linked parents submit or update a reason for an upcoming event. Coaches read notices for their teams |
 | Parent links | Aarav's L4 dependency, implemented here for the requested parent features | Admins link and unlink existing parent/player accounts. Links also authorize parent calendar, announcement, and notification reads |
 | Weather | Daniel (L5) | Address and date forecasts for coaches, event forecasts, and upcoming-event rain flags |
-| Attendance, RSVP, history, stats | Aidan (L2) | Work remains on a separate branch under review |
+| Attendance, RSVP, history, stats | Aidan (L2) | Integrated with local and hosted persistence in PR #11; verified against the shared Supabase project; awaiting final review and merge |
 | Roster management | Aarav (L4) | Admins create teams, assign active coaches, and add or remove active players on the **Roster** page. Coaches see the teams they coach |
 
 ## Delivery checks — November 23, 2026
 
 On `daniel/l5-completion`, before it was combined with the hosted store and Manage Users, `./gradlew --offline build installDist` passed all 297 offline tests and built the runnable distribution, and `./gradlew --offline test -Pnetwork` passed all 298 tests including the live weather check. The actual `Main.configure` application path was exercised through the forms, and the screenshots below were captured from Swing pages with a live event forecast. Teammate review remains pending for `daniel/l5-completion`.
 
-After combining it with the hosted store and Manage Users, `./gradlew --offline build` passes 528 tests in 65 classes. The installed application is in `build/install/team-sports-platform`, and the ZIP distribution is `build/distributions/team-sports-platform-0.1.0.zip`. These are local build outputs. Detailed evidence and independent branch findings are in `Documentation.md`.
+After combining it with the hosted store and Manage Users, `./gradlew --offline build` passes 528 tests in 65 classes. The installed application is in `build/install/team-platform`, and the ZIP distribution is `build/distributions/team-platform-0.1.0.zip`. These are local build outputs. Detailed evidence and independent branch findings are in `Documentation.md`.
 
 ## How to run
 
@@ -104,6 +103,27 @@ A genuinely empty local store receives the presentation dataset on startup, and 
 `seedDemo` refuses an existing destination. The dataset contains `admin1`, `coach1`–`coach2`, `player1`–`player8`, and `parent1`–`parent4`, all with password `pw`. That is shorter than the password rule allows, so these accounts are stored and checked as given and sign-in does not re-hash them; keep the file local. It includes three teams, 42 events over the next 14 days, eight parent/player links, announcements, notification history, and an absence notice. Keep the demo file local. The five-minute presentation script and verification instructions are in [Documentation.md](Documentation.md#10-five-minute-demo).
 
 ## Screenshots
+The earlier screenshots below show the team's initial interface.
+
+<img width="2880" height="1772" alt="image" src="https://github.com/user-attachments/assets/5bedcc77-7dd2-4c83-a515-e4efa756f474" />
+
+<img width="2868" height="1788" alt="image" src="https://github.com/user-attachments/assets/07858b7f-88b0-45ed-9d8b-ad59fec3ea79" />
+
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/a7cd7aba-fab7-4b51-9264-8a6e0b044442" />
+
+These screenshots show the new login, signup, admin, account management and DB access pages **(L3/Andy)**
+
+![Login page](docs/images/login.png)
+
+![Signup page](docs/images/signup.png)
+
+![Admin page](docs/images/admin.png)
+
+![Database connection page](docs/images/database.png)
+
+![Account management  page](docs/images/account.png)
+
+
 
 The L5 pages show event changes, parent absence reporting, and on-demand forecasts.
 
@@ -113,10 +133,3 @@ The L5 pages show event changes, parent absence reporting, and on-demand forecas
 
 ![Event weather](docs/images/weather.png)
 
-The earlier screenshots below show the team's initial interface.
-
-<img width="2880" height="1772" alt="image" src="https://github.com/user-attachments/assets/5bedcc77-7dd2-4c83-a515-e4efa756f474" />
-
-<img width="2868" height="1788" alt="image" src="https://github.com/user-attachments/assets/07858b7f-88b0-45ed-9d8b-ad59fec3ea79" />
-
-<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/a7cd7aba-fab7-4b51-9264-8a6e0b044442" />

@@ -1,6 +1,5 @@
 package data_access;
 
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,6 +9,7 @@ import org.json.JSONObject;
 import entity.Announcement;
 import entity.AbsenceNotice;
 import entity.AttendanceRecord;
+import entity.RsvpRecord;
 import entity.Event;
 import entity.EventNotification;
 import entity.ParentPlayerLink;
@@ -23,8 +23,9 @@ import use_case.accounts.DuplicateUsernameException;
  * Hosted store: the Supabase Postgres database read and written through its REST
  * API (PostgREST).
  *
- * The project URL and the publishable key come from {@code TEAMSPORTS_DB_URL}
- * and {@code TEAMSPORTS_DB_KEY}. When either is absent, {@link #fromEnvironment}
+ * The project URL and the publishable key come from {@code TEAM_DB_URL} and
+ * {@code TEAM_DB_KEY}, or the other sources {@link DatabaseConfig} lists. When
+ * either is absent, {@link #fromEnvironment}
  * returns null and AppBuilder keeps using the local JSON file, so a fresh clone
  * and the test suite need no account.
  *
@@ -54,10 +55,14 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
     private static final String TEAMS = "teams";
     private static final String EVENTS = "events";
     private static final String ATTENDANCE = "attendance";
+    private static final String RSVPS = "rsvps";
     private static final String ANNOUNCEMENTS = "announcements";
     private static final String PARENT_LINKS = "parent_links";
     private static final String ABSENCE_NOTICES = "absence_notices";
     private static final String EVENT_NOTIFICATIONS = "event_notifications";
+
+    /** The function in db/schema.sql that writes an event and its notification together. */
+    private static final String SAVE_EVENT_WITH_NOTIFICATION = "save_event_with_notification";
 
     private final String projectUrl;
     private final PostgrestClient client;
@@ -248,11 +253,15 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
 
     /**
      * Saves an event and, when its schedule changed, records the change for the
-     * notifications feed, the way the local file does in one write.
+     * notifications feed, as one write, the way the local file does.
      *
-     * Two requests cannot be one transaction through the REST API: the event is
-     * written first, and if recording the notification then fails the event stays
-     * saved and the caller is told the feed missed it.
+     * Two separate REST requests cannot share a transaction, so a failed
+     * notification insert after a successful upsert would leave the change saved
+     * and the feed missing it for good: saving again finds nothing changed. The
+     * event and its notification therefore go to the save_event_with_notification
+     * function in db/schema.sql in one request, and the database keeps both or
+     * neither. The previous event and the team are still read first, in their own
+     * requests, to decide what changed.
      */
     @Override
     public void saveEvent(Event event) {
@@ -260,16 +269,11 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
         final Team team = getTeam(event.getTeamId());
         final EventNotification notification = EventChangeNotifications.between(previous, event,
                 team == null ? event.getTeamId() : team.getName());
-        client.upsert(EVENTS, "eventId", EntityJsonMapper.toJson(event));
+        final JSONObject args = new JSONObject().put("event_row", EntityJsonMapper.toJson(event));
         if (notification != null) {
-            try {
-                client.insert(EVENT_NOTIFICATIONS, EntityJsonMapper.toJson(notification), "the notification insert");
-            }
-            catch (IllegalStateException | UncheckedIOException ex) {
-                throw new IllegalStateException("The event was saved, but its notification could not be"
-                        + " recorded: " + ex.getMessage(), ex);
-            }
+            args.put("notification_row", EntityJsonMapper.toJson(notification));
         }
+        client.rpc(SAVE_EVENT_WITH_NOTIFICATION, args, "the event save");
     }
 
     @Override
@@ -308,6 +312,125 @@ public class SupabaseAppDataAccessObject implements AppDataStore {
             records.add(PostgrestClient.mapRow(rows, i, EntityJsonMapper::attendanceFromJson,
                     "an attendance record"));
         }
+        return records;
+    }
+
+    /** Saves an entire roster in one database transaction. */
+    @Override
+    public void saveAttendanceRoster(
+            String eventId, List<AttendanceRecord> records) {
+        final JSONArray rows = new JSONArray();
+        final java.util.Set<String> players = new java.util.HashSet<>();
+
+        for (AttendanceRecord record : records) {
+            if (!eventId.equals(record.getEventId())) {
+                throw new IllegalArgumentException(
+                        "Attendance record belongs to a different event.");
+            }
+            if (!players.add(record.getPlayerUsername())) {
+                throw new IllegalArgumentException(
+                        "Duplicate player in attendance roster.");
+            }
+
+            rows.put(EntityJsonMapper.toJson(record));
+        }
+
+        client.upsertMany(ATTENDANCE, "eventId,playerUsername", rows);
+    }
+
+    /** Retrieves one player's attendance for a particular event. */
+    @Override
+    public AttendanceRecord getAttendanceRecord(
+            String eventId, String username) {
+        if (eventId == null || username == null
+                || eventId.isEmpty() || username.isEmpty()) {
+            return null;
+        }
+
+        final HttpUrl.Builder url = client.tableUrl(ATTENDANCE)
+                .addQueryParameter("select", PostgrestClient.SELECT_ALL);
+
+        client.where(url, "eventId", eventId);
+        client.where(url, "playerUsername", username);
+        url.addQueryParameter("limit", "1");
+
+        final JSONArray rows = client.get(
+                url.build(), "the attendance record read");
+
+        return rows.isEmpty() ? null
+                : PostgrestClient.mapRow(rows, 0,
+                        EntityJsonMapper::attendanceFromJson,
+                        "an attendance record");
+    }
+
+    /** Retrieves all attendance records belonging to one player. */
+    @Override
+    public List<AttendanceRecord> getAttendanceForPlayer(String username) {
+        final List<AttendanceRecord> records = new ArrayList<>();
+
+        if (username == null || username.isEmpty()) {
+            return records;
+        }
+
+        final JSONArray rows = client.selectWhere(
+                ATTENDANCE, "playerUsername", username, 0);
+
+        for (int i = 0; i < rows.length(); i++) {
+            records.add(PostgrestClient.mapRow(rows, i,
+                    EntityJsonMapper::attendanceFromJson,
+                    "an attendance record"));
+        }
+
+        return records;
+    }
+
+    /** Corrects an existing attendance record without creating a new one. */
+    @Override
+    public void updateAttendanceRecord(AttendanceRecord record) {
+        final JSONObject columns = new JSONObject()
+                .put("status", record.getStatus().name())
+                .put("statsNotes", record.getStatsNotes() == null
+                        ? JSONObject.NULL : record.getStatsNotes());
+
+        final int changed = client.updateMatching(
+                ATTENDANCE,
+                java.util.Map.of(
+                        "eventId", record.getEventId(),
+                        "playerUsername", record.getPlayerUsername()),
+                columns,
+                "the attendance correction");
+
+        if (changed == 0) {
+            throw new IllegalStateException(
+                    "Attendance record does not exist.");
+        }
+    }
+
+    /** Saves or replaces a player's RSVP for an event. */
+    @Override
+    public void saveRsvp(RsvpRecord record) {
+        client.upsert(RSVPS, "eventId,playerUsername",
+                EntityJsonMapper.toJson(record));
+    }
+
+    /** Retrieves every RSVP response for an event. */
+    @Override
+    public List<RsvpRecord> getRsvpsForEvent(String eventId) {
+        final List<RsvpRecord> records = new ArrayList<>();
+
+        if (eventId == null || eventId.isEmpty()) {
+            return records;
+        }
+
+        final JSONArray rows = client.selectWhere(
+                RSVPS, "eventId", eventId, 0);
+
+        for (int i = 0; i < rows.length(); i++) {
+            records.add(PostgrestClient.mapRow(rows, i,
+                    EntityJsonMapper::rsvpFromJson,
+                    "an RSVP record"));
+        }
+
         return records;
     }
 

@@ -4,7 +4,6 @@ import java.io.UncheckedIOException;
 
 import entity.InvalidAccountException;
 import entity.Role;
-import entity.User;
 import entity.UserFactory;
 import use_case.accounts.AccountRefusalText;
 import use_case.accounts.DuplicateUsernameException;

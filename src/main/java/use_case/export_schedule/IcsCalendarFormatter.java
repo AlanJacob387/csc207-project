@@ -33,7 +33,7 @@ final class IcsCalendarFormatter {
         final StringBuilder out = new StringBuilder();
         out.append("BEGIN:VCALENDAR").append(CRLF);
         out.append("VERSION:2.0").append(CRLF);
-        out.append("PRODID:-//Team Sports Management Platform//CSC207//EN").append(CRLF);
+        out.append("PRODID:-//TEAM (Team Events and Athlete Management)//CSC207//EN").append(CRLF);
         out.append("CALSCALE:GREGORIAN").append(CRLF);
         out.append("X-WR-CALNAME:").append(escape(calName)).append(CRLF);
 
@@ -46,7 +46,9 @@ final class IcsCalendarFormatter {
 
             out.append("BEGIN:VEVENT").append(CRLF);
             // A stable UID means importing again updates entries instead of
-            // duplicating them.
+            // duplicating them. That is why the suffix keeps the app's name from
+            // before it was renamed TEAM: a new suffix would duplicate every
+            // event someone has already imported.
             out.append("UID:").append(event.getEventId()).append("@teamsports").append(CRLF);
             out.append("DTSTAMP:").append(stamp).append(CRLF);
             out.append("DTSTART:").append(start.format(DT)).append(CRLF);

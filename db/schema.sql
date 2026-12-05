@@ -1,4 +1,4 @@
--- Team Sports - schema for the hosted store (Supabase Postgres).
+-- TEAM (Team Events and Athlete Management) - schema for the hosted store (Supabase Postgres).
 --
 -- Column names deliberately match the JSON keys EntityJsonMapper already uses
 -- ("displayName", "teamId", ...), so the local file store and the database keep
@@ -233,6 +233,58 @@ drop policy if exists event_notifications_update on public.event_notifications;
 create policy event_notifications_update on public.event_notifications
     for update to anon, authenticated using (true) with check (true);
 
+-- ---------------------------------------------------------------------------
+-- Saving an event
+--
+-- Saving an event also records what changed for the notifications feed. Two
+-- REST requests cannot share a transaction, so if the notification insert
+-- failed after the event upsert, the change stayed saved and the feed missed
+-- it for good (saving again finds nothing changed). The app sends both rows to
+-- this function in one request instead, and the database keeps both or
+-- neither. The app decides what changed and builds the notification; this
+-- only writes the rows. notification_row is left out when nothing changed.
+--
+-- It runs as the caller ("security invoker"), so the policies above still
+-- apply, exactly as they did to the two separate requests.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.save_event_with_notification(
+    event_row        jsonb,
+    notification_row jsonb default null
+)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+    insert into public.events
+        ("eventId", "teamId", "type", "dateTime", "location", "opponent", "cancelled")
+    select "eventId", "teamId", "type", "dateTime", "location", "opponent", "cancelled"
+    from jsonb_populate_record(null::public.events, event_row)
+    on conflict ("eventId") do update set
+        "teamId"    = excluded."teamId",
+        "type"      = excluded."type",
+        "dateTime"  = excluded."dateTime",
+        "location"  = excluded."location",
+        "opponent"  = excluded."opponent",
+        "cancelled" = excluded."cancelled";
+
+    if notification_row is not null and jsonb_typeof(notification_row) <> 'null' then
+        insert into public.event_notifications
+            ("notificationId", "eventId", "teamId", "changeType", "message", "createdAt")
+        select "notificationId", "eventId", "teamId", "changeType", "message", "createdAt"
+        from jsonb_populate_record(null::public.event_notifications, notification_row);
+    end if;
+end;
+$$;
+
+grant execute on function public.save_event_with_notification(jsonb, jsonb)
+    to anon, authenticated;
+
+-- Tell the REST API about the function now rather than on its next reload.
+notify pgrst, 'reload schema';
+
 -- Check the result from the SQL Editor; both should return empty result sets.
 --   select tablename, rowsecurity from pg_tables where schemaname = 'public';
 --   select tablename, policyname from pg_policies where schemaname = 'public';
@@ -240,3 +292,32 @@ create policy event_notifications_update on public.event_notifications
 -- Demo accounts are NOT seeded here on purpose: the app inserts them through
 -- UserFactory on first run (insert-only), so their passwords are hashed with
 -- the same code path as a real signup.
+
+-- Player RSVP responses, separate from recorded attendance.
+create table if not exists public.rsvps (
+    "eventId" text not null
+        references public.events ("eventId") on delete cascade,
+    "playerUsername" text not null
+        references public.users ("username") on delete cascade,
+    "response" text not null
+        check ("response" in ('YES', 'NO', 'MAYBE')),
+    primary key ("eventId", "playerUsername")
+);
+
+alter table public.rsvps enable row level security;
+
+grant select, insert, update
+    on public.rsvps to anon, authenticated;
+
+drop policy if exists rsvps_select on public.rsvps;
+create policy rsvps_select on public.rsvps
+    for select to anon, authenticated using (true);
+
+drop policy if exists rsvps_insert on public.rsvps;
+create policy rsvps_insert on public.rsvps
+    for insert to anon, authenticated with check (true);
+
+drop policy if exists rsvps_update on public.rsvps;
+create policy rsvps_update on public.rsvps
+    for update to anon, authenticated
+    using (true) with check (true);

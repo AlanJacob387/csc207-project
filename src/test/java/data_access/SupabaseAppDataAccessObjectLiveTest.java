@@ -13,9 +13,9 @@ import org.junit.jupiter.api.Test;
  * Live proof that the app can reach the hosted database.
  *
  * Tagged "network", so a normal {@code gradlew test} stays offline. Run it with
- * {@code gradlew test -Pnetwork} after setting {@code TEAMSPORTS_DB_URL} and
- * {@code TEAMSPORTS_DB_KEY}; when they are absent the test is skipped rather than
- * failed.
+ * {@code gradlew test -Pnetwork} after setting {@code TEAM_DB_URL} and
+ * {@code TEAM_DB_KEY} (or saving settings in the app); when nothing is configured
+ * the test is skipped rather than failed.
  *
  * It only reads. Every table policy grants select, insert and update but no
  * delete, so a test that wrote rows could not clean up after itself.

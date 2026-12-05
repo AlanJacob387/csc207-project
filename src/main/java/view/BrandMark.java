@@ -13,7 +13,7 @@ import javax.swing.Icon;
 /**
  * The app's mark: an orange basketball with white seams.
  *
- * It is an Icon so any label can carry it next to "Team Sports", which keeps the
+ * It is an Icon so any label can carry it next to "TEAM", which keeps the
  * sign-in pages and the sidebar showing the same mark at whatever size each needs.
  */
 public final class BrandMark implements Icon {

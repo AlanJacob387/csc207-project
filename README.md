@@ -2,8 +2,12 @@
 
 ## Summary
 
-TEAM is a desktop application that brings everything a sports team needs into one shared space: schedules, announcements, attendance, performance stats, and roster information. Coaches can plan and publish practices and games with dates, times, and locations, record attendance and player stats after each one, and send updates to the whole team. Players can view their upcoming commitments, RSVP so the coach knows who is attending, and track their own attendance and progress over the season. Parents can follow their child's schedule and submit absence notices ahead of time, so nothing is missed. By supporting multiple sports and multiple roles within a single unified interface, the platform replaces scattered group chats, spreadsheets, and paper sign-ups with one organized place for the whole team.
-
+TEAM is a desktop application that brings everything a sports team needs into one shared space: schedules, announcements, attendance, performance stats, roster information, weather projection, and so on. TEAM replaces the need for scattered group chats, spreadsheets, and paper sign-ups with one organized place for the whole team.
+ 
+- **Coaches** can plan and publish practices and games with dates, times, and locations, record attendance and player stats after each one, and send updates to the whole team. 
+- **Players** can view their upcoming commitments, RSVP so the coach knows who is attending, and track their own attendance and progress over the season. 
+- **Parents** can follow their child's schedule and submit absence notices ahead of time, so nothing is missed. 
+- **Admins** can support multiple sports and multiple roles and manage users and events within a single unified interface.
 *Refer to (`Proposal.md`) for a more detailed description*
 
 ## User stories
@@ -39,10 +43,6 @@ Photon resolves the street address using OpenStreetMap data. Open-Meteo receives
 - **How it is used:** accounts, teams, events, attendance and announcements live in a Supabase Postgres database and are read and written through its REST API (PostgREST): a read filters on the key, and a save posts to `?on_conflict=<key>` with `Prefer: resolution=merge-duplicates`. Code: `data_access/SupabaseAppDataAccessObject`; schema in `db/schema.sql`; setup in `db/README.md`. The connection comes from the in-app **Database settings** page (stored in `%USERPROFILE%\.team\database.properties`) or from `TEAM_DB_URL` / `TEAM_DB_KEY`; the names from before the rename to TEAM (`TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY` and the `.team-sports` folder) still work. Only the **publishable** key is used - a secret key bypasses row level security and the app refuses one.
 - **Called successfully?** **Yes.** First verified against the project on 2026-11-23: all five tables answered `200 []`, and `/rest/v1/` answered `401 Secret API key required`, which is the healthy answer for that route and proves PostgREST is reachable. Live check: `gradlew test -Pnetwork`.
 
-### Ideas we have not called yet
-- **TheSportsDB** — https://www.thesportsdb.com/free_sports_api — link a team to a real pro team and import names or photos (free test key).
-- **Nager.Date** — https://date.nager.at/swagger/index.html — warn when a practice lands on a holiday or long weekend.
-- **API-Ninjas (Exercises)** — https://api-ninjas.com/api/exercises — drill suggestions for practice plans (free key in a header).
 
 ### Where data lives
 - **Shared:** accounts, teams, events, attendance, RSVP responses, announcements, event-change notifications, parent links and absence notices live in the Supabase database above, so every device that connects with the same project sees the same data.
@@ -52,8 +52,7 @@ Photon resolves the street address using OpenStreetMap data. Open-Meteo receives
 - **Passwords are stored hashed.** Keep real credentials out of this application anyway, and keep runtime JSON files out of commits.
 
 ### Demo data only
-
-**Put only demo data in the shared database. Do not enter real people's names or details, or a password used anywhere else.** The app checks each user's role itself, but the database does not yet enforce those permissions. Anyone with the project URL and publishable key can bypass the app to read, add and change stored rows, including password hashes and account roles. The demo administrator `admin1` has a published password, so change it or deactivate the account if other people can reach the project. This restriction stays until the database enforces permissions for signed-in users.
+**Put only demo data in the shared database. Do not enter real people's names or details, or a password used anywhere else.**
 
 ## Current features and ownership
 
@@ -104,6 +103,27 @@ A genuinely empty local store receives the presentation dataset on startup, and 
 `seedDemo` refuses an existing destination. The dataset contains `admin1`, `coach1`–`coach2`, `player1`–`player8`, and `parent1`–`parent4`, all with password `pw`. That is shorter than the password rule allows, so these accounts are stored and checked as given and sign-in does not re-hash them; keep the file local. It includes three teams, 42 events over the next 14 days, eight parent/player links, announcements, notification history, and an absence notice. Keep the demo file local. The five-minute presentation script and verification instructions are in [Documentation.md](Documentation.md#10-five-minute-demo).
 
 ## Screenshots
+The earlier screenshots below show the team's initial interface.
+
+<img width="2880" height="1772" alt="image" src="https://github.com/user-attachments/assets/5bedcc77-7dd2-4c83-a515-e4efa756f474" />
+
+<img width="2868" height="1788" alt="image" src="https://github.com/user-attachments/assets/07858b7f-88b0-45ed-9d8b-ad59fec3ea79" />
+
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/a7cd7aba-fab7-4b51-9264-8a6e0b044442" />
+
+These screenshots show the new login, signup, admin, account management and DB access pages **(L3/Andy)**
+
+![Login page](docs/images/login.png)
+
+![Signup page](docs/images/signup.png)
+
+![Admin page](docs/images/admin.png)
+
+![Database connection page](docs/images/database.png)
+
+![Account management  page](docs/images/account.png)
+
+
 
 The L5 pages show event changes, parent absence reporting, and on-demand forecasts.
 
@@ -113,10 +133,3 @@ The L5 pages show event changes, parent absence reporting, and on-demand forecas
 
 ![Event weather](docs/images/weather.png)
 
-The earlier screenshots below show the team's initial interface.
-
-<img width="2880" height="1772" alt="image" src="https://github.com/user-attachments/assets/5bedcc77-7dd2-4c83-a515-e4efa756f474" />
-
-<img width="2868" height="1788" alt="image" src="https://github.com/user-attachments/assets/07858b7f-88b0-45ed-9d8b-ad59fec3ea79" />
-
-<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/a7cd7aba-fab7-4b51-9264-8a6e0b044442" />

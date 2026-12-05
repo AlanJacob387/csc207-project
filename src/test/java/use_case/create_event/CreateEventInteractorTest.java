@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,6 +45,7 @@ class CreateEventInteractorTest {
         private final List<Event> saved = new ArrayList<>();
         private boolean failWrites;
         private boolean failAuthorityRead;
+        private boolean failScheduleRead;
 
         @Override
         public void saveEvent(Event event) {
@@ -70,6 +72,17 @@ class CreateEventInteractorTest {
                 throw new IllegalStateException("Account authority is unavailable");
             }
             return username != null && username.equals(teams.get(teamId));
+        }
+
+        @Override
+        public boolean hasActiveEvent(String teamId, Event.EventType type, LocalDateTime dateTime) {
+            if (failScheduleRead) {
+                throw new IllegalStateException("Events are unavailable");
+            }
+            return saved.stream().anyMatch(event -> !event.isCancelled()
+                    && event.getTeamId().equals(teamId)
+                    && event.getType() == type
+                    && event.getDateTime().equals(dateTime));
         }
     }
 
@@ -264,6 +277,77 @@ class CreateEventInteractorTest {
 
         assertNull(presenter.success);
         assertTrue(presenter.error.startsWith("Could not read the team:"));
+        assertTrue(dataAccess.saved.isEmpty());
+    }
+
+    // ------------------------------------------------------------------
+    // One active event per team, type and time
+    // ------------------------------------------------------------------
+
+    @Test
+    void aSecondIdenticalEventIsRefused() {
+        interactor.execute(new CreateEventInputData("hawks", "PRACTICE", FUTURE, "Main Gym", null));
+        presenter.success = null;
+
+        interactor.execute(new CreateEventInputData("hawks", "PRACTICE", FUTURE, "Main Gym", null));
+
+        assertNull(presenter.success);
+        assertEquals("This team already has a practice at "
+                + FUTURE.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + ".", presenter.error);
+        assertEquals(1, dataAccess.saved.size());
+    }
+
+    @Test
+    void theSlotOfACancelledEventCanBeBookedAgain() {
+        final Event cancelled = new Event("old", "hawks", Event.EventType.GAME, FUTURE, "Arena", "Raptors");
+        cancelled.cancel();
+        dataAccess.saved.add(cancelled);
+
+        interactor.execute(new CreateEventInputData("hawks", "GAME", FUTURE, "Arena", "Raptors"));
+
+        assertNull(presenter.error);
+        assertEquals(2, dataAccess.saved.size());
+    }
+
+    @Test
+    void theSameTeamAndTypeAtAnotherTimeIsAllowed() {
+        interactor.execute(new CreateEventInputData("hawks", "PRACTICE", FUTURE, "Main Gym", null));
+
+        interactor.execute(new CreateEventInputData("hawks", "PRACTICE", FUTURE.plusHours(1), "Main Gym", null));
+
+        assertNull(presenter.error);
+        assertEquals(2, dataAccess.saved.size());
+    }
+
+    @Test
+    void anotherTeamAtTheSameTimeIsAllowed() {
+        interactor.execute(new CreateEventInputData("hawks", "PRACTICE", FUTURE, "Main Gym", null));
+        currentUser.username = "coach2";
+
+        interactor.execute(new CreateEventInputData("owls", "PRACTICE", FUTURE, "Main Gym", null));
+
+        assertNull(presenter.error);
+        assertEquals(2, dataAccess.saved.size());
+    }
+
+    @Test
+    void aGameAndAPracticeInTheSameSlotAreBothAllowed() {
+        interactor.execute(new CreateEventInputData("hawks", "PRACTICE", FUTURE, "Main Gym", null));
+
+        interactor.execute(new CreateEventInputData("hawks", "GAME", FUTURE, "Arena", "Raptors"));
+
+        assertNull(presenter.error);
+        assertEquals(2, dataAccess.saved.size());
+    }
+
+    @Test
+    void aScheduleReadFailureIsReportedAndNothingIsSaved() {
+        dataAccess.failScheduleRead = true;
+
+        interactor.execute(new CreateEventInputData("hawks", "GAME", FUTURE, "Arena", "Raptors"));
+
+        assertNull(presenter.success);
+        assertEquals("Could not check the schedule: Events are unavailable", presenter.error);
         assertTrue(dataAccess.saved.isEmpty());
     }
 }

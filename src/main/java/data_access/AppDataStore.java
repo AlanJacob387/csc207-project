@@ -1,6 +1,7 @@
 package data_access;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -191,6 +192,22 @@ public interface AppDataStore extends
             }
         }
         return matches;
+    }
+
+    /**
+     * Written once here so both stores share the rule. The file store's
+     * getEventsForTeams reads its in-memory map; the hosted store falls back to
+     * the default above, which reads the events table.
+     */
+    @Override
+    default boolean hasActiveEvent(String teamId, Event.EventType type, LocalDateTime dateTime) {
+        for (Event event : getEventsForTeams(List.of(teamId))) {
+            if (!event.isCancelled() && event.getType() == type
+                    && dateTime.equals(event.getDateTime())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

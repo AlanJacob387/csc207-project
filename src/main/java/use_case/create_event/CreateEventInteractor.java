@@ -2,6 +2,8 @@ package use_case.create_event;
 
 import java.io.UncheckedIOException;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.UUID;
 
 import entity.Event;
@@ -15,6 +17,10 @@ import use_case.current_user.CurrentUserInterface;
  * matter which page calls this.
  */
 public class CreateEventInteractor implements CreateEventInputBoundary {
+    /** Same pattern the New Event form uses, so the refusal reads like what was typed. */
+    private static final DateTimeFormatter SLOT_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
     private final CreateEventDataAccessInterface dataAccess;
     private final CreateEventOutputBoundary presenter;
     private final CurrentUserInterface currentUser;
@@ -79,6 +85,23 @@ public class CreateEventInteractor implements CreateEventInputBoundary {
             type = Event.EventType.valueOf(inputData.getEventType());
         } catch (IllegalArgumentException e) {
             presenter.prepareFailView("Unknown event type: " + inputData.getEventType());
+            return;
+        }
+
+        // A second identical event is almost always a mistake, and it would
+        // show up twice on every calendar and in every notification feed.
+        final boolean taken;
+        try {
+            taken = dataAccess.hasActiveEvent(inputData.getTeamId(), type, inputData.getDateTime());
+        }
+        catch (IllegalStateException | UncheckedIOException ex) {
+            presenter.prepareFailView("Could not check the schedule: " + ex.getMessage());
+            return;
+        }
+        if (taken) {
+            presenter.prepareFailView("This team already has a "
+                    + type.name().toLowerCase(Locale.ROOT) + " at "
+                    + inputData.getDateTime().format(SLOT_FORMAT) + ".");
             return;
         }
 

@@ -40,4 +40,18 @@ class CreateEventPresenterTest {
         assertEquals("Location is required.", viewModel.getErrorMessage());
         assertEquals("", viewModel.getSuccessMessage());
     }
+
+    @Test
+    void clearEmptiesBothMessagesAndTellsTheView() {
+        final int[] notified = {0};
+        viewModel.addPropertyChangeListener(evt -> notified[0]++);
+        presenter.prepareFailView("Location is required.");
+        presenter.prepareSuccessView(new CreateEventOutputData("e1", "Event created."));
+
+        viewModel.clear();
+
+        assertEquals("", viewModel.getErrorMessage());
+        assertEquals("", viewModel.getSuccessMessage());
+        assertEquals(3, notified[0]);
+    }
 }

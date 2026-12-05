@@ -64,6 +64,12 @@ public final class CreateEventAssignedTests {
             return username != null
                     && username.equals(getCoachUsername(teamId));
         }
+
+        @Override
+        public boolean hasActiveEvent(String teamId, Event.EventType type,
+                                      LocalDateTime dateTime) {
+            return false;
+        }
     };
 
     private final CreateEventOutputBoundary output =

@@ -17,14 +17,15 @@ import entity.Team;
 import entity.User;
 
 /**
- * Converts entities to and from JSON in one place, so every store (the local
- * JSON file today, Firebase or another API later) shares a single format and
- * the mapping can be unit tested without a disk or a network.
+ * Data Mapper: converts entities to and from JSON for both the local file
+ * and Supabase stores. Entities remain independent of the persistent schema,
+ * and mapping can be unit tested without a disk or a network.
  *
  * <pre>
  * user       {"username":"p1","password":"pw","displayName":"Pat","role":"PLAYER"}
  * team       {"teamId":"t1","name":"Raptors","sport":"Basketball","coachUsername":"c1","playerUsernames":["p1"]}
- * event      {"eventId":"e1","teamId":"t1","type":"GAME","dateTime":"2026-11-01T18:00","location":"Gym A","opponent":"Bears","cancelled":false}
+ * event      {"eventId":"e1","teamId":"t1","type":"GAME","dateTime":"2026-11-01T18:00",
+ *            "location":"Gym A","opponent":"Bears","cancelled":false}
  * attendance {"eventId":"e1","playerUsername":"p1","status":"PRESENT","statsNotes":"2 goals"}
  * </pre>
  */

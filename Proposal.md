@@ -1,5 +1,7 @@
 # TEAM (Team Events and Athlete Management) — Feature Proposal
 
+This is the original development proposal. For the delivered, nontechnical MVP and final user stories, see [Specification.md](Specification.md).
+
 ## Overview
 TEAM is a desktop application that keeps a sports team's schedule, attendance, stats and team information in one place. Coaches plan and publish practices and games, players see their commitments and RSVP, parents follow their child's schedule, and admins keep rosters and accounts organised. All four roles share one interface, and each role sees only the pages it needs.
 

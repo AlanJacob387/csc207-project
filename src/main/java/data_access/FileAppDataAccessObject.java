@@ -712,7 +712,8 @@ public class FileAppDataAccessObject implements AppDataStore {
             demoTeams.forEach(team -> teams.put(team.getTeamId(), copyTeam(team)));
             demoLinks.forEach(link -> parentLinks.put(
                     List.of(link.getParentUsername(), link.getPlayerUsername()), link));
-            demoAnnouncements.forEach(announcement -> announcements.put(announcement.getAnnouncementId(), announcement));
+            demoAnnouncements.forEach(announcement -> announcements.put(announcement.getAnnouncementId(),
+                    announcement));
             demoNotices.forEach(notice -> absenceNotices.put(notice.getNoticeId(), notice));
             for (Event event : demoEvents) {
                 final EventNotification notification = notificationFor(null, event);
@@ -792,11 +793,7 @@ public class FileAppDataAccessObject implements AppDataStore {
 
             final JSONArray rsvpJson = arrayOrEmpty(root, RSVPS);
             for (int i = 0; i < rsvpJson.length(); i++) {
-                final JSONObject row = rsvpJson.getJSONObject(i);
-                final RsvpRecord record = new RsvpRecord(
-                        row.getString("eventId"),
-                        row.getString("playerUsername"),
-                        RsvpRecord.Response.valueOf(row.getString("response")));
+                final RsvpRecord record = EntityJsonMapper.rsvpFromJson(rsvpJson.getJSONObject(i));
 
                 if (rsvps.stream().anyMatch(existing ->
                         existing.getEventId().equals(record.getEventId())
@@ -829,7 +826,8 @@ public class FileAppDataAccessObject implements AppDataStore {
             for (int i = 0; i < noticesJson.length(); i++) {
                 final AbsenceNotice notice = EntityJsonMapper.absenceNoticeFromJson(noticesJson.getJSONObject(i));
                 if (absenceNotices.values().stream().anyMatch(existing -> sameNotice(existing, notice))) {
-                    throw new InvalidStoreException("Duplicate absence for the same parent, child and event in " + file);
+                    throw new InvalidStoreException("Duplicate absence for the same parent, child and event in "
+                            + file);
                 }
                 if (absenceNotices.putIfAbsent(notice.getNoticeId(), notice) != null) {
                     throw new InvalidStoreException("Duplicate absence notice in " + file);
@@ -945,13 +943,8 @@ public class FileAppDataAccessObject implements AppDataStore {
 
         final JSONArray rsvpJson = new JSONArray();
         for (RsvpRecord record : rsvps) {
-            final JSONObject row = new JSONObject()
-                    .put("eventId", record.getEventId())
-                    .put("playerUsername", record.getPlayerUsername())
-                    .put("response", record.getResponse().name());
-
             rsvpJson.put(withStoredFields(
-                    RSVPS, row, "eventId", "playerUsername"));
+                    RSVPS, EntityJsonMapper.toJson(record), "eventId", "playerUsername"));
         }
         root.put(RSVPS, rsvpJson);
 

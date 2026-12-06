@@ -1,6 +1,9 @@
 package use_case;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -8,12 +11,34 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import entity.*;
+import entity.AttendanceRecord;
+import entity.Event;
+import entity.Role;
+import entity.RsvpRecord;
+import entity.Team;
+import entity.User;
 import use_case.current_user.CurrentUserInterface;
-import use_case.edit_attendance.*;
-import use_case.rsvp.*;
-import use_case.view_attendance_history.*;
-import use_case.view_stats.*;
+import use_case.edit_attendance.EditAttendanceDataAccessInterface;
+import use_case.edit_attendance.EditAttendanceInputData;
+import use_case.edit_attendance.EditAttendanceInteractor;
+import use_case.edit_attendance.EditAttendanceOutputBoundary;
+import use_case.edit_attendance.EditAttendanceOutputData;
+import use_case.rsvp.RsvpDataAccessInterface;
+import use_case.rsvp.RsvpInputData;
+import use_case.rsvp.RsvpInteractor;
+import use_case.rsvp.RsvpOutputBoundary;
+import use_case.rsvp.RsvpOutputData;
+import use_case.view_attendance_history.AttendanceHistoryRow;
+import use_case.view_attendance_history.ViewAttendanceHistoryDataAccessInterface;
+import use_case.view_attendance_history.ViewAttendanceHistoryInputData;
+import use_case.view_attendance_history.ViewAttendanceHistoryInteractor;
+import use_case.view_attendance_history.ViewAttendanceHistoryOutputBoundary;
+import use_case.view_attendance_history.ViewAttendanceHistoryOutputData;
+import use_case.view_stats.ViewStatsDataAccessInterface;
+import use_case.view_stats.ViewStatsInputData;
+import use_case.view_stats.ViewStatsInteractor;
+import use_case.view_stats.ViewStatsOutputBoundary;
+import use_case.view_stats.ViewStatsOutputData;
 
 /** Fast tests using a fake storage port; no Swing or networking. */
 public final class L2WorkflowTest {
@@ -513,14 +538,19 @@ public final class L2WorkflowTest {
     private static final class RsvpOutput implements RsvpOutputBoundary {
         String error;
         RsvpOutputData data;
-        @Override public void prepareSuccessView(RsvpOutputData output) { error = null; data = output; }
+        @Override
+        public void prepareSuccessView(RsvpOutputData output) {
+            error = null;
+            data = output;
+        }
         @Override public void prepareFailView(String error) { this.error = error; }
     }
     private static final class HistoryOutput implements ViewAttendanceHistoryOutputBoundary {
         String error;
         ViewAttendanceHistoryOutputData data;
         @Override public void prepareSuccessView(ViewAttendanceHistoryOutputData output) {
-            error = null; data = output;
+            error = null;
+            data = output;
         }
         @Override public void prepareFailView(String error) { this.error = error; }
     }

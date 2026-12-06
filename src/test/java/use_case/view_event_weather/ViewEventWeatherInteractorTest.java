@@ -94,7 +94,8 @@ class ViewEventWeatherInteractorTest {
         execute("coach", true, gateway);
         assertFalse(result.data.canCheck());
         store = new Store();
-        for (LocalDateTime time : List.of(LocalDateTime.now(CLOCK).minusDays(1), LocalDateTime.now(CLOCK).plusDays(16))) {
+        for (LocalDateTime time : List.of(LocalDateTime.now(CLOCK).minusDays(1),
+                LocalDateTime.now(CLOCK).plusDays(16))) {
             store.event.setDateTime(time);
             execute("coach", true, gateway);
             assertFalse(result.data.canCheck());
@@ -140,7 +141,8 @@ class ViewEventWeatherInteractorTest {
         assertTrue(result.data.forecast().stale());
         assertFalse(result.data.forecast().isRainRisk());
         result = new Result();
-        execute("coach", true, (location, date) -> new WeatherForecast(date.plusDays(1), 9, 59, location, CLOCK.instant(), false));
+        execute("coach", true, (location, date) -> new WeatherForecast(date.plusDays(1), 9, 59, location,
+                CLOCK.instant(), false));
         assertNotNull(result.error);
     }
 

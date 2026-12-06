@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDateTime;
 
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import entity.AttendanceRecord;
 import entity.Event;
 import entity.Role;
+import entity.RsvpRecord;
 import entity.Team;
 import entity.User;
 
@@ -102,6 +104,26 @@ class EntityJsonMapperTest {
                 EntityJsonMapper.toJson(record));
 
         assertNull(copy.getStatsNotes());
+    }
+
+    @Test
+    void rsvpRoundTripKeepsEveryResponseIncludingLegacyMaybe() {
+        for (RsvpRecord.Response response : RsvpRecord.Response.values()) {
+            final RsvpRecord original = new RsvpRecord("e1", "p1", response);
+            final JSONObject row = EntityJsonMapper.toJson(original);
+            row.put("futureField", "ignored");
+            final RsvpRecord copy = EntityJsonMapper.rsvpFromJson(row);
+            assertEquals("e1", copy.getEventId());
+            assertEquals("p1", copy.getPlayerUsername());
+            assertEquals(response, copy.getResponse());
+        }
+    }
+
+    @Test
+    void invalidRsvpResponseIsRejectedByTheSharedMapper() {
+        final JSONObject row = new JSONObject().put("eventId", "e1")
+                .put("playerUsername", "p1").put("response", "INVALID");
+        assertThrows(IllegalArgumentException.class, () -> EntityJsonMapper.rsvpFromJson(row));
     }
 
     @Test

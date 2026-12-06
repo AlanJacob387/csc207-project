@@ -9,11 +9,13 @@ public final class ListAvailableEventsViewModel {
  public List<EventOption> getEvents() { return events; }
  public String getError() { return error; }
  public void setEvents(List<EventOption> events) {
-  this.events = List.copyOf(events); error = "";
+  this.events = List.copyOf(events);
+  error = "";
   support.firePropertyChange("state", null, this);
  }
  public void setError(String message) {
-  events = List.of(); error = message;
+  events = List.of();
+  error = message;
   support.firePropertyChange("state", null, this);
  }
  public void addPropertyChangeListener(PropertyChangeListener l) {

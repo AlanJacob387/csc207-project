@@ -1,6 +1,8 @@
 package app;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -15,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import javax.swing.JButton;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextArea;
@@ -108,6 +111,9 @@ class L5ApplicationFlowTest {
             login(app, "admin1");
             final ParentLinksView links = child(app, ParentLinksView.class);
 
+            assertFalse(button(links, "Unlink accounts").isEnabled());
+            named(links, "parentLinkList", JList.class).setSelectedIndex(0);
+            assertTrue(button(links, "Unlink accounts").isEnabled());
             button(links, "Unlink accounts").doClick(0);
 
             assertFalse(store.getLinkedPlayerUsernames("parent1").contains("player1"));

@@ -245,7 +245,8 @@ public class OpenMeteoWeatherGateway implements EventWeatherGateway {
                 final String number = properties.optString("housenumber");
                 final String street = properties.optString("street");
                 final String numberedStreet = number + " " + street;
-                if (!number.isBlank() && !street.isBlank() && matchesAddress(normalizedQuery, numberedStreet, properties)) {
+                if (!number.isBlank() && !street.isBlank()
+                        && matchesAddress(normalizedQuery, numberedStreet, properties)) {
                     final JSONArray coordinates = feature.getJSONObject("geometry").getJSONArray("coordinates");
                     final double longitude = coordinates.getDouble(0);
                     final double latitude = coordinates.getDouble(1);
@@ -263,7 +264,8 @@ public class OpenMeteoWeatherGateway implements EventWeatherGateway {
         catch (JSONException | IllegalArgumentException ex) {
             throw new IllegalStateException("The address service returned unusable address data. Try again later.", ex);
         }
-        throw new IllegalStateException("Street address not found. Check the street number, street name, and city or postal code.");
+        throw new IllegalStateException(
+                "Street address not found. Check the street number, street name, and city or postal code.");
     }
 
     private static boolean matchesAddress(String query, String numberedStreet, JSONObject properties) {
@@ -316,7 +318,8 @@ public class OpenMeteoWeatherGateway implements EventWeatherGateway {
             return body.string();
         }
         catch (IOException ex) {
-            throw new IllegalStateException(service + " could not be reached. Check your connection and try again.", ex);
+            throw new IllegalStateException(service + " could not be reached. Check your connection and try again.",
+                    ex);
         }
     }
 
@@ -362,7 +365,8 @@ public class OpenMeteoWeatherGateway implements EventWeatherGateway {
                         || !Double.isFinite(probability.doubleValue())
                         || probability.doubleValue() < 0 || probability.doubleValue() > 100
                         || probability.doubleValue() != probability.intValue()) {
-                    throw new IllegalStateException("Open-Meteo has no usable temperature or rain probability for " + date);
+                    throw new IllegalStateException("Open-Meteo has no usable temperature or rain probability for "
+                            + date);
                 }
                 return new DailyForecast(date, temperature.doubleValue(), probability.intValue());
             }

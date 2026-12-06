@@ -68,7 +68,8 @@ public class ViewEventWeatherInteractor implements ViewEventWeatherInputBoundary
                 final Event latest = authorizedEvent(input.username(), input.eventId());
                 if (latest == null || latest.isCancelled() || !eventTime.equals(latest.getDateTime())
                         || !Objects.equals(storedLocation, latest.getLocation())) {
-                    presenter.prepareFailView("The event or your access changed. Reopen the event before checking weather.");
+                    presenter.prepareFailView(
+                            "The event or your access changed. Reopen the event before checking weather.");
                     return;
                 }
                 output = new ViewEventWeatherOutputData(event.getEventId(), date, storedLocation,

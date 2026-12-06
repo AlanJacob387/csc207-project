@@ -43,7 +43,7 @@ public class LinkParentToPlayerInteractor implements LinkParentToPlayerInputBoun
         final LinkParentToPlayerOutputData output;
         try {
             final User administrator = dataAccess.get(username);
-            if (administrator == null || administrator.getRole() != Role.ADMIN) {
+            if (administrator == null || !administrator.isActive() || administrator.getRole() != Role.ADMIN) {
                 presenter.prepareFailView("Only an administrator can manage parent links.");
                 return;
             }
@@ -56,9 +56,9 @@ public class LinkParentToPlayerInteractor implements LinkParentToPlayerInputBoun
                 if ("link".equals(action)) {
                     final User parent = dataAccess.get(input.parentUsername());
                     final User player = dataAccess.get(input.playerUsername());
-                    if (parent == null || parent.getRole() != Role.PARENT
-                            || player == null || player.getRole() != Role.PLAYER) {
-                        presenter.prepareFailView("Select an existing parent and an existing player.");
+                    if (parent == null || !parent.isActive() || parent.getRole() != Role.PARENT
+                            || player == null || !player.isActive() || player.getRole() != Role.PLAYER) {
+                        presenter.prepareFailView("Select an active parent and an active player.");
                         return;
                     }
                     dataAccess.saveParentPlayerLink(new ParentPlayerLink(parent.getUsername(), player.getUsername()));
@@ -75,10 +75,10 @@ public class LinkParentToPlayerInteractor implements LinkParentToPlayerInputBoun
             for (User user : dataAccess.getAllUsers()) {
                 accounts.put(user.getUsername(), user);
                 final AccountRow row = new AccountRow(user.getUsername(), user.getDisplayName());
-                if (user.getRole() == Role.PARENT) {
+                if (user.isActive() && user.getRole() == Role.PARENT) {
                     parents.add(row);
                 }
-                else if (user.getRole() == Role.PLAYER) {
+                else if (user.isActive() && user.getRole() == Role.PLAYER) {
                     players.add(row);
                 }
             }

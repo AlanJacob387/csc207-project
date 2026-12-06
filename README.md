@@ -123,6 +123,10 @@ These screenshots show the new login, signup, admin, account management and DB a
 
 ![Account management  page](docs/images/account.png)
 
+The Roster page shows each team's coach and players; administrators create teams and change rosters here **(L4/Aarav)**
+
+![Roster page](docs/images/roster.png)
+
 
 
 The L5 pages show event changes, parent absence reporting, and on-demand forecasts.

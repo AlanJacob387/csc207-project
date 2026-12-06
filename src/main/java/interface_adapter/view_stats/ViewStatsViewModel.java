@@ -9,11 +9,13 @@ public final class ViewStatsViewModel {
  public ViewStatsOutputData getData() { return data; }
  public String getError() { return error; }
  public void setData(ViewStatsOutputData data) {
-  this.data = data; this.error = "";
+  this.data = data;
+  this.error = "";
   support.firePropertyChange("state", null, this);
  }
  public void setError(String error) {
-  this.data = new ViewStatsOutputData(0, 0, 0, 0.0); this.error = error;
+  this.data = new ViewStatsOutputData(0, 0, 0, 0.0);
+  this.error = error;
   support.firePropertyChange("state", null, this);
  }
  public void clear() { setData(new ViewStatsOutputData(0, 0, 0, 0.0)); }

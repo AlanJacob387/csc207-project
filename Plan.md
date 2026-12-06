@@ -23,7 +23,11 @@
 
 **Floating capacity:** whoever finishes their lane early takes the top item from the *Unclaimed backlog* at the bottom of this file. Lanes are re-balanced at every sprint review.
 
-## L5 implementation update — November 23, 2026
+## Final release status — December 5, 2026
+
+All five lanes are merged. The catalogue below reflects delivered functionality; the historical sprint notes retain the original targets. The final MVP uses attendance totals and free-text performance notes (D1), standalone announcements and event notifications (D2), administrator-approved family links (D3), and multiple linked children (D4). UC-C6's conditional structured sport statistics are not applicable to this MVP. The standalone address forecast was added in PR #19. Final build, quality evidence, screenshot capture and rehearsal are release verification activities, not claims already completed by this plan.
+
+## Historical L5 implementation update — November 23, 2026
 
 Daniel's seven assigned use cases (UC-E1–E5 and UC-F1–F2) are implemented on `daniel/l5-completion`. Announcements previously merged in PR #9. The current branch adds durable event-change notifications, parent absence submission and coach viewing, event weather and rain-risk flags. Implementation is recorded separately from teammate approval, which remains pending.
 
@@ -31,7 +35,7 @@ The requested parent features required a minimal L4 dependency bridge. Administr
 
 For tasks 2.7–2.8, 3.4, 3.7, and 3.12, the local implementation is ready for review. Task 3.8 has L5 sequence diagrams, an entity relationship diagram, and CRC tables in `Documentation.md`. Task 3.9 has independent L2/L4 test runs and reproducible findings there. Tasks 4.4–4.6 have a separate demo seeder, the five-minute script, current run instructions, and L5 documentation. On November 23, the integrated offline build and installed distribution passed 297 tests, the live-enabled suite passed 298 tests, and three actual Swing screenshots were captured and visually checked. The results and API request details are recorded in `Documentation.md`. The existing sprint dates below remain the original targets.
 
-Attendance, RSVP, stats, and roster work remain on their respective lanes' branches. Their passing suites are review evidence and do not substitute for fixing the recorded issues or receiving teammate approval.
+At the time of this historical update, attendance, RSVP, stats and roster work were on separate branches. They were subsequently reviewed and merged in PRs #11 and #14.
 
 ## Sprint overview
 
@@ -52,10 +56,10 @@ Every interaction a user can trigger is its own Clean Architecture slice: its ow
 | Lane | Owner | Use cases | Count | Done |
 |------|-------|-----------|-------|------|
 | L1 | Alan | UC-B1 to UC-B7 | 7 | 7 |
-| L2 | Aidan | UC-C1 to UC-C6 | 6 | 0 |
+| L2 | Aidan | UC-C1 to UC-C6 | 6 (1 conditional) | 5 |
 | L3 | Andy | UC-A1 to UC-A7 | 7 | 7 |
-| L4 | Aarav | UC-D1 to UC-D6 | 6 | 4 |
-| L5 | Daniel | UC-E1 to UC-E5, UC-F1 and UC-F2 | 7 | 0 |
+| L4 | Aarav | UC-D1 to UC-D6 | 6 | 6 |
+| L5 | Daniel | UC-E1 to UC-E5, UC-F1 to UC-F3 | 8 | 8 |
 
 ### Catalogue
 
@@ -75,31 +79,32 @@ Every interaction a user can trigger is its own Clean Architecture slice: its ow
 | UC-B5 | `browse_events` | Events list page | L1 | 2 | P0 | done |
 | UC-B6 | `cancel_event` | Event details - Cancel | L1 | 2 | P1 | done |
 | UC-B7 | `export_schedule` | Calendar - Export .ics | L1 | 3 | P2 | done |
-| UC-C1 | `record_attendance` | Attendance page (coach) | L2 | 2 | P0 | |
-| UC-C2 | `edit_attendance` | Attendance page - fix a record | L2 | 3 | P2 | |
-| UC-C3 | `rsvp` | Calendar - RSVP (player) | L2 | 2 | P0 | |
-| UC-C4 | `view_attendance_history` | My Stats page (player) | L2 | 3 | P1 | |
-| UC-C5 | `view_stats` | My Stats page (player) | L2 | 3 | P1 | |
-| UC-C6 | `record_stats` | Attendance page (coach) - only if D1 is structured | L2 | 3 | P2 | |
+| UC-C1 | `record_attendance` | Attendance page (coach) | L2 | 2 | P0 | done |
+| UC-C2 | `edit_attendance` | Attendance page - fix a record | L2 | 3 | P2 | done |
+| UC-C3 | `rsvp` | RSVP page (player and coach) | L2 | 2 | P0 | done |
+| UC-C4 | `view_attendance_history` | My Stats page (player) | L2 | 3 | P1 | done |
+| UC-C5 | `view_stats` | My Stats page (player) | L2 | 3 | P1 | done |
+| UC-C6 | `record_stats` | Attendance page (coach) - only if D1 is structured | L2 | 3 | P2 | N/A — free-text notes selected for delivered MVP |
 | UC-D1 | `create_team` | Roster page (admin) | L4 | 2 | P0 | done |
 | UC-D2 | `assign_coach` | Roster page (admin) | L4 | 2 | P0 | done |
 | UC-D3 | `add_player`, `remove_player` | Roster page - add or remove a player | L4 | 2 | P0 | done |
 | UC-D4 | `view_roster` | Roster page | L4 | 2 | P0 | done |
-| UC-D5 | `link_parent_to_player` | Parent - link to a player | L4 | 3 | P1 | |
-| UC-D6 | `view_child_schedule` | Calendar (parent) | L4 | 3 | P1 | |
-| UC-E1 | `post_announcement` | Announcements page (coach) | L5 | 2 | P1 | implemented on `daniel/l5-completion`; review pending |
-| UC-E2 | `view_announcements` | Announcements page | L5 | 2 | P1 | implemented on `daniel/l5-completion`; review pending |
-| UC-E3 | `view_notifications` | Notification feed | L5 | 2 | P1 | implemented on `daniel/l5-completion`; review pending |
-| UC-E4 | `submit_absence_notice` | Parent - report an absence | L5 | 3 | P1 | implemented on `daniel/l5-completion`; review pending |
-| UC-E5 | `view_absence_notices` | Coach - absence notices | L5 | 3 | P1 | implemented on `daniel/l5-completion`; review pending |
-| UC-F1 | `view_event_weather` | Event details - forecast for the event | L5 | 3 | P1 | implemented on `daniel/l5-completion`; review pending |
-| UC-F2 | `flag_rain_risk` | Calendar and events list - rain-risk flags | L5 | 3 | P2 | implemented on `daniel/l5-completion`; review pending |
+| UC-D5 | `link_parent_to_player` | Parent links (admin) | L4 | 3 | P1 | done |
+| UC-D6 | `view_child_schedule` | Calendar (parent) | L4 | 3 | P1 | done |
+| UC-E1 | `post_announcement` | Announcements page (coach) | L5 | 2 | P1 | done |
+| UC-E2 | `view_announcements` | Announcements page | L5 | 2 | P1 | done |
+| UC-E3 | `view_notifications` | Notification feed | L5 | 2 | P1 | done |
+| UC-E4 | `submit_absence_notice` | Parent - report an absence | L5 | 3 | P1 | done |
+| UC-E5 | `view_absence_notices` | Coach - absence notices | L5 | 3 | P1 | done |
+| UC-F1 | `view_event_weather` | Event details - forecast for the event | L5 | 3 | P1 | done |
+| UC-F2 | `flag_rain_risk` | Calendar and events list - rain-risk flags | L5 | 3 | P2 | done |
+| UC-F3 | `view_address_weather` | Weather page - venue address and date | L5 | 5 | P2 | done |
 
 **Priority:** P0 lands first. P2 items are stretch goals and are the first to be cut (see Priority if time runs short). UC-C6 only exists if decision D1 comes back as structured stats.
 
 **How these relate to the sprint tables:** each sprint task lists the use cases it delivers in its `Use cases` column. A task can cover several use cases (2.6 delivers UC-D1 to UC-D4) and some tasks deliver none at all (build, tests, documentation, demo data).
 
-**The weather channel (L5):** two use cases - UC-F1 `view_event_weather` shows the forecast for a scheduled event, and UC-F2 `flag_rain_risk` flags upcoming events whose chance of rain is high. Both sit behind the existing `OpenMeteoWeatherGateway` in data_access, so the API call itself is already proven and documented in the README. L5 also owns the README build and test instructions.
+**The original weather channel (L5):** two use cases - UC-F1 `view_event_weather` shows the forecast for a scheduled event, and UC-F2 `flag_rain_risk` flags upcoming events whose chance of rain is high. Both sit behind the existing `OpenMeteoWeatherGateway` in data_access, so the API call itself is already proven and documented in the README. L5 also owns the README build and test instructions.
 ## Sprint 1 — Foundation (Thu 2026-10-29 → Wed 2026-11-04)
 
 Nothing can be built in parallel until persistence, navigation and roles are real, so **all five lanes take one blocker each**. Lanes L1, L2, L4 and L5 are unblocked from day two because they work against the frozen entity contracts plus an in-memory fake.
@@ -130,11 +135,11 @@ Nothing can be built in parallel until persistence, navigation and roles are rea
 | 2.1 | `view_schedule` use case: `CalendarView` reads real events; delete `addDemoEvents()` | UC-B2 | L1 | 1.4, 1.6 | month/week views show stored events | Mon 11-09 | done |
 | 2.2 | "Events" list page (replace the placeholder in `Main`), with filters by type/team | UC-B5 | L1 | 2.1 | working list page | Tue 11-10 | done |
 | 2.3 | Event details page + `edit_event` / `cancel_event` use cases (the date-click TODO in `CalendarView`) | UC-B3, UC-B4, UC-B6 | L1 | 2.1 | cancelled events visibly flagged everywhere | Wed 11-11 | done |
-| 2.4 | `record_attendance` use case (PRESENT / ABSENT / EXCUSED per player) | UC-C1 | L2 | 1.5, 1.6 | coach marks a whole roster's attendance | Tue 11-10 | |
-| 2.5 | `rsvp` use case: player responds to an upcoming event | UC-C3 | L2 | 2.1 | RSVP stored and visible to the coach | Wed 11-11 | |
+| 2.4 | `record_attendance` use case (PRESENT / ABSENT / EXCUSED per player) | UC-C1 | L2 | 1.5, 1.6 | coach marks a whole roster's attendance | Tue 11-10 | done |
+| 2.5 | `rsvp` use case: player responds to an upcoming event | UC-C3 | L2 | 2.1 | RSVP stored and visible to the coach | Wed 11-11 | done |
 | 2.6 | `manage_teams` use case: create team, assign coach, add/remove players (Roster page) | UC-D1, UC-D2, UC-D3, UC-D4 | L4 | 1.5 | Roster page functional | Wed 11-11 | done |
-| 2.7 | `Announcement` entity + `post_announcement` use case | UC-E1, UC-E2 | L5 | 1.1 | Announcements page lists posts | Tue 11-10 | |
-| 2.8 | Event-change notification feed (created / changed / cancelled) | UC-E3 | L5 | 2.3, 2.7 | players and parents see a notification feed | Wed 11-11 | |
+| 2.7 | `Announcement` entity + `post_announcement` use case | UC-E1, UC-E2 | L5 | 1.1 | Announcements page lists posts | Tue 11-10 | done |
+| 2.8 | Event-change notification feed (created / changed / cancelled) | UC-E3 | L5 | 2.3, 2.7 | players and parents see a notification feed | Wed 11-11 | done |
 | 2.9 | Sprint 2 test verification + coverage check (non-authors only) |  | L3 | 2.1–2.8 | green suite, gaps logged as issues | Wed 11-11 | |
 | 2.10 | `logout` use case: end the session and return to the login page | UC-A3 | L3 | 1.3 | the Log out button really logs out | Wed 11-11 | ✅ |
 
@@ -146,18 +151,18 @@ Nothing can be built in parallel until persistence, navigation and roles are rea
 
 | ID | Task | Use cases | Owner | Depends on | Deliverable | Due | Done |
 |----|------|------|-------|------------|-------------|-----|------|
-| 3.1 | `view_stats` use case + "My Stats" page (attendance history + performance) | UC-C4, UC-C5 | L2 | 2.4 | player sees their own history and progress | Mon 11-16 | |
-| 3.2 | Implement the stats decision from 1.1 (structured per-sport stats if voted in) | UC-C6 | L2 | 1.1, 3.1 | stats captured and displayed | Tue 11-17 | |
-| 3.3 | Parent↔child linking (invite/accept flow) + parent view of a child's schedule | UC-D5, UC-D6 | L4 | 2.6, 1.3 | parent sees their child's events | Tue 11-17 | |
-| 3.4 | `submit_absence_notice` use case: parent submits, coach sees it | UC-E4, UC-E5 | L5 | 3.3 | coach sees absence notices | Wed 11-18 | |
+| 3.1 | `view_stats` use case + "My Stats" page (attendance history + performance) | UC-C4, UC-C5 | L2 | 2.4 | player sees their own history and progress | Mon 11-16 | done |
+| 3.2 | Implement the stats decision from 1.1 (structured per-sport stats if voted in) | UC-C6 | L2 | 1.1, 3.1 | stats captured and displayed | Tue 11-17 | N/A — free-text notes retained |
+| 3.3 | Administrator-approved parent/player linking + parent view of a child's schedule | UC-D5, UC-D6 | L4 | 2.6, 1.3 | parent sees their child's events | Tue 11-17 | done |
+| 3.4 | `submit_absence_notice` use case: parent submits, coach sees it | UC-E4, UC-E5 | L5 | 3.3 | coach sees absence notices | Wed 11-18 | done |
 | 3.5 | `manage_users` use case: admin creates, deactivates or reactivates accounts and changes roles | UC-A5, UC-A6, UC-A7 | L3 | 1.3 | admin page works and roles are enforced | Wed 11-18 | ✅ 2026-11-23 |
 | 3.6 | `export_schedule` use case: promote `IcsExporter` behind a data-access gateway | UC-B7 | L1 | 2.1 | export runs from the calendar UI | Wed 11-18 | done |
-| 3.7 | `view_event_weather` use case: forecast for an event (Open-Meteo gateway + controller/presenter) | UC-F1 | L5 | 2.3 | forecast shown on event details | Wed 11-18 | |
+| 3.7 | `view_event_weather` use case: forecast for an event (Open-Meteo gateway + controller/presenter) | UC-F1 | L5 | 2.3 | forecast shown on event details | Wed 11-18 | done |
 | 3.8 | `Documentation.md`: sequence diagrams, one per lane for their own use cases |  | All (L5 coordinates) | 1.3, 2.4 | diagrams committed | Wed 11-18 | done for L1's share; other lanes' sequence diagrams are separate |
 | 3.9 | Sprint 3 test verification (non-authors only) |  | L5 | 3.1–3.7 | green suite | Wed 11-18 | |
 | 3.10 | `change_password` use case: a user changes their own password | UC-A4 | L3 | 1.3 | new password stored and usable | Wed 11-18 | ✅ |
-| 3.11 | `edit_attendance` use case: correct an attendance record after the fact | UC-C2 | L2 | 2.4 | records can be fixed | Wed 11-18 | |
-| 3.12 | `flag_rain_risk` use case: flag upcoming events with a high chance of rain | UC-F2 | L5 | 3.7 | rain-risk flags on the calendar and events list | Wed 11-18 | |
+| 3.11 | `edit_attendance` use case: correct an attendance record after the fact | UC-C2 | L2 | 2.4 | records can be fixed | Wed 11-18 | done |
+| 3.12 | `flag_rain_risk` use case: flag upcoming events with a high chance of rain | UC-F2 | L5 | 3.7 | rain-risk flags on the calendar and events list | Wed 11-18 | done |
 
 ## Sprint 4 — Integration, polish and demo data (Thu 2026-11-19 → Wed 2026-11-25)
 
@@ -244,7 +249,9 @@ These feed the existing tasks: 1.7 (skeleton), 3.8 (sequence diagrams, one per l
 2. **P1:** Story 4 (player stats), Story 6 (parent view + absence notices), login/roles
 3. **P2:** Story 5 (notifications), Story 8 (manage user accounts), weather, `.ics` export
 
-## Open decisions (vote by Sat 2026-10-31, task 1.1)
+## Historical decision gate (October 31, 2026)
+
+See the final release status above for the delivered choices; the following records the original alternatives.
 
 | # | Decision | Options | Owner |
 |---|----------|---------|-------|

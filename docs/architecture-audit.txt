@@ -1,0 +1,7 @@
+Architecture scan: 391 production Java files
+Outward dependency candidates: 0
+Adapter/framework coupling notes: 3
+NOTE src/main/java/interface_adapter/flag_rain_risk/FlagRainRiskController.java:6: javax.swing
+NOTE src/main/java/interface_adapter/view_address_weather/ViewAddressWeatherController.java:7: javax.swing
+NOTE src/main/java/interface_adapter/view_event_weather/ViewEventWeatherController.java:6: javax.swing
+Source-level heuristic only; review matches and document intentional framework coupling.

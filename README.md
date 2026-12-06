@@ -7,8 +7,8 @@ TEAM is a desktop application that brings everything a sports team needs into on
 - **Coaches** can plan and publish practices and games with dates, times, and locations, record attendance and player stats after each one, and send updates to the whole team. 
 - **Players** can view their upcoming commitments, RSVP so the coach knows who is attending, and track their own attendance and progress over the season. 
 - **Parents** can follow their child's schedule and submit absence notices ahead of time, so nothing is missed. 
-- **Admins** can support multiple sports and multiple roles and manage users and events within a single unified interface.
-*Refer to (`Proposal.md`) for a more detailed description*
+- **Admins** manage accounts, roles, team rosters and parent/player relationships within the same application.
+See [Specification.md](Specification.md) for the final nontechnical MVP and [Proposal.md](Proposal.md) for the historical development proposal.
 
 ## User stories
 
@@ -40,7 +40,7 @@ Photon resolves the street address using OpenStreetMap data. Open-Meteo receives
 
 ### Supabase (Postgres + REST) — the shared database (in use)
 - **Documentation:** https://supabase.com/docs/guides/api
-- **How it is used:** accounts, teams, events, attendance and announcements live in a Supabase Postgres database and are read and written through its REST API (PostgREST): a read filters on the key, and a save posts to `?on_conflict=<key>` with `Prefer: resolution=merge-duplicates`. Code: `data_access/SupabaseAppDataAccessObject`; schema in `db/schema.sql`; setup in `db/README.md`. The connection comes from the in-app **Database settings** page (stored in `%USERPROFILE%\.team\database.properties`) or from `TEAM_DB_URL` / `TEAM_DB_KEY`; the names from before the rename to TEAM (`TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY` and the `.team-sports` folder) still work. Only the **publishable** key is used - a secret key bypasses row level security and the app refuses one.
+- **How it is used:** accounts, teams, events, attendance and announcements live in a Supabase Postgres database and are read and written through its REST API (PostgREST): reads filter on keys, ordinary writes use upserts or strict inserts, and event changes plus notifications are saved in one transaction through `save_event_with_notification`. Code: `data_access/SupabaseAppDataAccessObject`; schema in `db/schema.sql`; setup in `db/README.md`. The connection comes from the in-app **Database settings** page (stored in `%USERPROFILE%\.team\database.properties`) or from `TEAM_DB_URL` / `TEAM_DB_KEY`; the names from before the rename to TEAM (`TEAMSPORTS_DB_URL` / `TEAMSPORTS_DB_KEY` and the `.team-sports` folder) still work. Only the **publishable** key is used - a secret key bypasses row level security and the app refuses one.
 - **Called successfully?** **Yes.** First verified against the project on 2026-11-23: all five tables answered `200 []`, and `/rest/v1/` answered `401 Secret API key required`, which is the healthy answer for that route and proves PostgREST is reachable. Live check: `gradlew test -Pnetwork`.
 
 
@@ -49,32 +49,44 @@ Photon resolves the street address using OpenStreetMap data. Open-Meteo receives
 - **Local fallback:** with no database configured the app uses `data/app-data.json` (git-ignored), which is also what the unit tests use. Each machine has its own copy. The sign-in page always shows which store is active.
 - **Connection settings are per user and per machine**, outside the repository: `%USERPROFILE%\.team\database.properties` on Windows, `~/.team/database.properties` on macOS and Linux. A file saved in the old `.team-sports` folder is still read until a new one is saved.
 - **If a store is not usable the app says so.** A database that cannot be reached leaves the app on the sign-in page with the reason instead of switching to the local file, and a `data/app-data.json` that cannot be loaded is kept beside the new file as `app-data.json.corrupt-<timestamp>` while the app starts empty.
-- **Passwords are stored hashed.** Keep real credentials out of this application anyway, and keep runtime JSON files out of commits.
+- **Normal account passwords are stored as PBKDF2 hashes.** The deliberately weak demo accounts are an exception; use only fictitious data and keep runtime files out of commits.
 
 ### Demo data only
-**Put only demo data in the shared database. Do not enter real people's names or details, or a password used anywhere else.**
+**Put only demo data in the shared database. Do not enter real people's names or details, or a password used anywhere else.** The application enforces roles, but the hosted project policies do not independently authenticate each app user. A holder of the project URL and publishable key can bypass application checks. This is not a production security model; see [db/README.md](db/README.md).
 
 ## Current features and ownership
 
-The L5 features below are implemented on `daniel/l5-completion` and await teammate review. PR #10 supplies the integrated scheduling foundation.
+The five feature lanes are integrated into `main`. The table describes the delivered application.
 
 | Feature | Owner | Current behavior |
 |---|---|---|
 | Accounts | Andy (L3) | Signup, login, logout, password changes, and the administrator's **Manage Users** page: create, re-role, deactivate and reactivate accounts |
 | Scheduling | Alan (L1) | Stored calendar and event list, event details, coach edits/cancellations, and `.ics` export |
 | Announcements | Daniel (L5) | Coaches post to assigned teams. Players, coaches, admins, and linked parents read authorized team posts |
-| Event notifications | Daniel (L5) | Created, changed, and cancelled event history persists with the event transaction and is filtered to authorized teams |
+| Event notifications | Daniel (L5) | Created, changed and cancelled event notifications are saved atomically with the event and filtered to authorized teams |
 | Parent absence notices | Daniel (L5) | Linked parents submit or update a reason for an upcoming event. Coaches read notices for their teams |
 | Parent links | Aarav's L4 dependency, implemented here for the requested parent features | Admins link and unlink existing parent/player accounts. Links also authorize parent calendar, announcement, and notification reads |
 | Weather | Daniel (L5) | Address and date forecasts for coaches, event forecasts, and upcoming-event rain flags |
-| Attendance, RSVP, history, stats | Aidan (L2) | Integrated with local and hosted persistence in PR #11; verified against the shared Supabase project; awaiting final review and merge |
+| Attendance, RSVP, history, stats | Aidan (L2) | Merged in PR #11; coaches record/correct attendance and notes, players RSVP and review their history and statistics |
 | Roster management | Aarav (L4) | Admins create teams, assign active coaches, and add or remove active players on the **Roster** page. Coaches see the teams they coach |
 
-## Delivery checks — November 23, 2026
+## Historical delivery checks — November 23, 2026
 
-On `daniel/l5-completion`, before it was combined with the hosted store and Manage Users, `./gradlew --offline build installDist` passed all 297 offline tests and built the runnable distribution, and `./gradlew --offline test -Pnetwork` passed all 298 tests including the live weather check. The actual `Main.configure` application path was exercised through the forms, and the screenshots below were captured from Swing pages with a live event forecast. Teammate review remains pending for `daniel/l5-completion`.
+On `daniel/l5-completion`, before it was combined with the hosted store and Manage Users, `./gradlew --offline build installDist` passed all 297 offline tests and built the runnable distribution, and `./gradlew --offline test -Pnetwork` passed all 298 tests including the live weather check. The actual `Main.configure` application path was exercised through the forms, and the screenshots below were captured from Swing pages with a live event forecast. That branch was subsequently integrated and reviewed.
 
 After combining it with the hosted store and Manage Users, `./gradlew --offline build` passes 528 tests in 65 classes. The installed application is in `build/install/team-platform`, and the ZIP distribution is `build/distributions/team-platform-0.1.0.zip`. These are local build outputs. Detailed evidence and independent branch findings are in `Documentation.md`.
+
+## Final verification and code quality
+
+The project uses non-author pull request reviews, JUnit regression and integration tests, shared local/hosted persistence contracts and manual verification. [PR #11](https://github.com/AlanJacob387/csc207-project/pull/11) is a representative example: review feedback led to cancellation/timing checks, shared event eligibility, improved RSVP presentation and regression tests before merge.
+
+```bash
+bash ./gradlew clean build jacocoTestReport
+python3 scripts/architecture_audit.py
+python3 scripts/quality_summary.py
+```
+
+Checkstyle runs on main and test sources during `build` using the committed profile in `config/checkstyle/checkstyle.xml`. Findings are visible in `build/reports/checkstyle/`; this is a report-only baseline, not a claim of zero warnings. JaCoCo reports line and branch coverage in `build/reports/jacoco/test/html/`. The test suite excludes network-tagged tests unless `-Pnetwork` is requested. The GitHub Actions workflow runs the same build and retains reports. Final measured evidence is in [docs/quality-evidence.md](docs/quality-evidence.md) after the verification snapshot is generated.
 
 ## How to run
 
@@ -102,38 +114,94 @@ A genuinely empty local store receives the presentation dataset on startup, and 
 
 `seedDemo` refuses an existing destination. The dataset contains `admin1`, `coach1`–`coach2`, `player1`–`player8`, and `parent1`–`parent4`, all with password `pw`. That is shorter than the password rule allows, so these accounts are stored and checked as given and sign-in does not re-hash them; keep the file local. It includes three teams, 42 events over the next 14 days, eight parent/player links, announcements, notification history, and an absence notice. Keep the demo file local. The five-minute presentation script and verification instructions are in [Documentation.md](Documentation.md#10-five-minute-demo).
 
+### Final presentation dataset (local, isolated)
+
+The original `seedDemo` command is unchanged. For screenshots, the demo and a network-independent fallback, use the separate presentation store:
+
+```bash
+bash ./gradlew seedPresentation -PpresentationData=data/presentation-demo.json
+bash ./gradlew runPresentation -PpresentationData=data/presentation-demo.json
+```
+
+This explicitly uses local storage regardless of saved Supabase settings and refuses to overwrite an existing seed file. It contains the original 42 upcoming events plus three started Hawks practices, nine attendance records, coach notes and two saved RSVPs (with an unanswered player). The demo logins are `admin1`, `coach1`, `player1` and `parent1`, password `pw`. To reset, use a new filename. Do not commit runtime files. For the richer hosted dataset, see [db/demo-data.md](db/demo-data.md); only the database owner should run its reset script after coordinating with the team.
+
 ## Screenshots
-The earlier screenshots below show the team's initial interface.
 
-<img width="2880" height="1772" alt="image" src="https://github.com/user-attachments/assets/5bedcc77-7dd2-4c83-a515-e4efa756f474" />
+Current TEAM interface using fictional demonstration data.
 
-<img width="2868" height="1788" alt="image" src="https://github.com/user-attachments/assets/07858b7f-88b0-45ed-9d8b-ad59fec3ea79" />
+### Sign in
 
-<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/a7cd7aba-fab7-4b51-9264-8a6e0b044442" />
+![Sign in](docs/images/login.png)
 
-These screenshots show the new login, signup, admin, account management and DB access pages **(L3/Andy)**
+### Create an account
 
-![Login page](docs/images/login.png)
+![Create an account](docs/images/signup.png)
 
-![Signup page](docs/images/signup.png)
+### Database connection
 
-![Admin page](docs/images/admin.png)
+![Database connection](docs/images/database.png)
 
-![Database connection page](docs/images/database.png)
+### Calendar
 
-![Account management  page](docs/images/account.png)
+![Calendar](docs/images/calendar.png)
 
-The Roster page shows each team's coach and players; administrators create teams and change rosters here **(L4/Aarav)**
+### Events
 
-![Roster page](docs/images/roster.png)
+![Events](docs/images/events.png)
 
+### New Event
 
+![New Event](docs/images/new-event.png)
 
-The L5 pages show event changes, parent absence reporting, and on-demand forecasts.
+### Event details and weather
 
-![Team notifications](docs/images/notifications.png)
+![Event details and weather](docs/images/weather.png)
+
+### Attendance
+
+![Attendance](docs/images/attendance.png)
+
+### Player RSVP
+
+![Player RSVP](docs/images/rsvp-player.png)
+
+### Coach RSVP
+
+![Coach RSVP](docs/images/rsvp-coach.png)
+
+### My Stats
+
+![My Stats](docs/images/my-stats.png)
+
+### Roster
+
+![Roster](docs/images/roster.png)
+
+### Manage Users
+
+![Manage Users](docs/images/admin.png)
+
+### Parent links
+
+![Parent links](docs/images/parent-links.png)
+
+### Account
+
+![Account](docs/images/account.png)
+
+### Announcements
+
+![Announcements](docs/images/announcements.png)
+
+### Notifications
+
+![Notifications](docs/images/notifications.png)
+
+### Parent absence notices
 
 ![Parent absence notices](docs/images/absence-notices.png)
 
-![Event weather](docs/images/weather.png)
+### Weather address lookup
+
+![Weather address lookup](docs/images/weather-lookup.png)
 

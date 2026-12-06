@@ -34,7 +34,8 @@ public class NotificationsView extends JPanel {
         feedback.setName("notificationFeedback");
         final JPanel content = ScrollablePage.addTo(this, 16);
         content.add(buildHeader(), BorderLayout.NORTH);
-        content.add(CommunicationPageStyle.feed(feed, "notificationFeed", "Team event notifications"), BorderLayout.CENTER);
+        content.add(CommunicationPageStyle.feed(feed, "notificationFeed", "Team event notifications"),
+                BorderLayout.CENTER);
         viewModel.addPropertyChangeListener(event -> render());
         addHierarchyListener(event -> {
             if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {

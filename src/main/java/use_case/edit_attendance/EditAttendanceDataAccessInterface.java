@@ -1,5 +1,8 @@
 package use_case.edit_attendance;
-import entity.*;
+import entity.AttendanceRecord;
+import entity.Event;
+import entity.Team;
+import entity.User;
 public interface EditAttendanceDataAccessInterface {
  User get(String username);
  Event getEvent(String eventId);

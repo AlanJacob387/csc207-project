@@ -10,11 +10,13 @@ public final class ViewAttendanceHistoryViewModel {
  public List<AttendanceHistoryRow> getRows() { return rows; }
  public String getError() { return error; }
  public void setRows(List<AttendanceHistoryRow> rows) {
-  this.rows = List.copyOf(rows); this.error = "";
+  this.rows = List.copyOf(rows);
+  this.error = "";
   support.firePropertyChange("state", null, this);
  }
  public void setError(String error) {
-  this.rows = List.of(); this.error = error;
+  this.rows = List.of();
+  this.error = error;
   support.firePropertyChange("state", null, this);
  }
  public void clear() { setRows(List.of()); }

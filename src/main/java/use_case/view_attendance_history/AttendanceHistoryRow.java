@@ -10,8 +10,11 @@ public final class AttendanceHistoryRow {
  private final String notes;
  public AttendanceHistoryRow(String eventId, LocalDateTime date, String type,
          AttendanceRecord.Status status, String notes) {
-  this.eventId = eventId; this.date = date; this.type = type;
-  this.status = status; this.notes = notes;
+  this.eventId = eventId;
+  this.date = date;
+  this.type = type;
+  this.status = status;
+  this.notes = notes;
  }
  public String getEventId() { return eventId; }
  public LocalDateTime getDate() { return date; }

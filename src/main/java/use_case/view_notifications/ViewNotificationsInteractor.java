@@ -74,7 +74,8 @@ public class ViewNotificationsInteractor implements ViewNotificationsInputBounda
                             .map(notification -> new ViewNotificationsOutputData.NotificationData(
                                     notification.getNotificationId(), notification.getEventId(),
                                     notification.getTeamId(), teamNames.get(notification.getTeamId()),
-                                    notification.getChangeType(), notification.getMessage(), notification.getCreatedAt()))
+                                    notification.getChangeType(), notification.getMessage(),
+                                            notification.getCreatedAt()))
                             .toList();
             if (!username.equals(currentUser.getCurrentUsername())) {
                 presenter.prepareFailView("Your session changed. Refresh to view notifications.");

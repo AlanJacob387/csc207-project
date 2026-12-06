@@ -1,5 +1,7 @@
 # Documentation
 
+For the delivered architecture and quality process, see [Final release architecture and quality assurance](#final-release-architecture-and-quality-assurance). Earlier sections preserve the historical development milestones.
+
 How the project is built. Diagrams marked **owed** are the deliverables named in `Plan.md` (task 1.7). The existing L1 diagrams and wiring notes describe the PR #10 baseline. Section 8 records the L5 additions on `daniel/l5-completion` as of November 23, 2026.
 
 ## 1. What the app is
@@ -275,7 +277,7 @@ Both constructors then seed demo data without replacing anything. An empty local
 
 ## 3. Use cases
 
-Every interaction a user can trigger is its own slice. The full catalogue (33 use cases with lane, sprint, priority and status) lives in `Plan.md`.
+Every interaction a user can trigger is its own slice. The use-case catalogue, including the final address-forecast addition and conditional scope items, lives in `Plan.md`.
 
 Built so far:
 
@@ -1082,7 +1084,7 @@ sign-in page, paste the project URL and publishable key, test and save
   `ManageUsersDataAccessInterface` includes `updateRole` and `updateActive`, which
   `ListAccountsInteractor` never calls. Splitting it would duplicate the
   administrator interface for one method, so it is recorded here instead.
-- Attendance, RSVP and stats are integrated with both persistence implementations in PR #11 and await review. Roster management from merged PR #14 is integrated with this branch.
+- Attendance, RSVP, stats and roster management were reviewed and merged in PRs #11 and #14. Remaining attendance limitations are listed in the L2 section.
 - **Simultaneous roster edits on the hosted store.** Assign coach, add player and
   remove player read a team and save the whole row back, so if two admins change
   the same team at the same moment, the later save drops the earlier change.
@@ -1448,7 +1450,7 @@ The live batch used four public requests in total, consisting of two coordinate 
 
 The offline suite includes regressions for two issues found during final integration. Successful create/edit/cancel flows cancel and clear obsolete rain-risk flags. Event mutations require the actor's current stored COACH role, so a former coach who is now a linked parent cannot retain event-management access. The suite also covers the configured application form flows, rollback, parent-link authorization, repeated absence updates, session clearing, and unavailable forecasts.
 
-The installed package is `build/install/team-platform`, with launcher `bin/team-platform` (or `bin/team-platform.bat` on Windows). Distribution archives are in `build/distributions`, including `team-platform-0.1.0.zip`. The delivery branch remains `daniel/l5-completion` with owning-lane and non-author review pending.
+The installed package is `build/install/team-platform`, with launcher `bin/team-platform` (or `bin/team-platform.bat` on Windows). Distribution archives are in `build/distributions`, including `team-platform-0.1.0.zip`. This was the historical delivery branch; the L5 features are now integrated into main.
 
 ### Other-lane verification
 
@@ -1594,7 +1596,7 @@ sequenceDiagram
 
 ### Outstanding decision
 
-Decision D1 is still not explicitly resolved in the uploaded project plan. This L2 implementation uses the existing free-text `statsNotes` for performance. The conditional `record_stats` use case (UC-C6) must not be marked complete unless the team selects structured statistics and approves its schema. L2 integration with the updated L1/L3 application and persistence layers is complete in PR #11. Roster management from PR #14 is integrated; final review of PR #11 remains pending.
+The delivered MVP uses free-text `statsNotes` and attendance totals for performance. The conditional structured-statistics use case (UC-C6) is not applicable to the delivered MVP. L2 and L4 were reviewed and merged in PRs #11 and #14.
 
 ### Hosted database integration
 
@@ -1689,3 +1691,67 @@ routing, initial selection and empty lists.
 
 - Whether and how coaches should be able to correct historical attendance for players who are no longer members of the team. The existing behaviour is retained until the team agrees on a policy.
 - Attendance submissions do not detect concurrent or stale form edits. A submission may overwrite attendance changes saved by another session after the form was loaded. Conflict detection is deferred.
+
+## Final release architecture and quality assurance
+
+The earlier diagrams document individual slices at their development milestones. This overview includes all merged feature lanes and the new address lookup. Dependency arrows in the first diagram are source dependencies (not runtime call order).
+
+```mermaid
+flowchart TD
+    A[app / Main and AppBuilder] --> V[view / Swing pages]
+    A --> I[interface_adapter / controllers and presenters]
+    A --> U[use_case / interactors and ports]
+    A --> D[data_access / local and hosted stores and HTTP gateways]
+    V --> I
+    V --> U
+    V --> E[entity / domain objects]
+    I --> U
+    I --> E
+    D --> U
+    D --> E
+    U --> E
+```
+
+`AppBuilder` is the composition root. Interactors depend on per-use-case input/output boundaries and data ports, not on `AppDataStore` or either concrete persistence implementation. `AppDataStore` aggregates narrow ports for wiring only. Use-case logic is independent of Swing, HTTP and JSON. Some outer views and view models use inward-facing DTOs directly; this is an inward dependency but creates presentation coupling. The weather interface adapters use SwingWorker to return asynchronous results on the Swing event thread; this is a small framework dependency in the adapter layer, retained to keep network requests off the UI thread and discard stale results. It is not claimed to be perfect separation. The final source audit reports outward references and these framework-coupling notes for review.
+
+### Design pattern beyond the original six: Data Mapper
+
+The project uses the Data Mapper pattern (Martin Fowler, *Patterns of Enterprise Application Architecture*, https://martinfowler.com/eaaCatalog/dataMapper.html). `EntityJsonMapper` converts `User`, `Team`, `Event`, `AttendanceRecord`, `RsvpRecord`, `Announcement`, `ParentPlayerLink`, `AbsenceNotice` and `EventNotification` to/from JSON. Both `FileAppDataAccessObject` and `SupabaseAppDataAccessObject` use it. The final refactoring routes the local RSVP load/save through the same mapper already used by the hosted store, preserving duplicate validation and unknown stored fields. Domain objects do not import JSON or HTTP classes and are unaware of the persistent schema. Round-trip tests, invalid-response tests and shared store contracts provide concrete evidence. This is a team-created persistence pattern, not the starter login application's Observer or Factory pattern.
+
+```mermaid
+classDiagram
+    class RsvpRecord
+    class Event
+    class AttendanceRecord
+    class EntityJsonMapper {
+        +toJson(record) JSONObject
+        +rsvpFromJson(json) RsvpRecord
+        +eventFromJson(json) Event
+        +attendanceFromJson(json) AttendanceRecord
+    }
+    class FileAppDataAccessObject
+    class SupabaseAppDataAccessObject
+    FileAppDataAccessObject ..> EntityJsonMapper : serialize and restore
+    SupabaseAppDataAccessObject ..> EntityJsonMapper : serialize and restore
+    EntityJsonMapper ..> RsvpRecord
+    EntityJsonMapper ..> Event
+    EntityJsonMapper ..> AttendanceRecord
+```
+
+The narrow data ports additionally form a repository-style persistence architecture (https://martinfowler.com/eaaCatalog/repository.html). They expose domain objects rather than transport payloads. Data Mapper is the primary non-course pattern example; no new feature is required just to demonstrate it.
+
+### SOLID and extensibility
+
+- **SRP:** `PostgrestClient` owns HTTP and response handling, `EntityJsonMapper` owns entity conversion, and interactors own business decisions. Changing the database representation does not require modifying attendance validation.
+- **DIP and ISP:** `RecordAttendanceInteractor` depends on `RecordAttendanceDataAccessInterface`, an output boundary and `CurrentUserInterface`. It does not depend on a concrete DAO or Swing component. The composite `AppDataStore` is used at the composition root, not injected as a broad interface into each use case.
+- **LSP and OCP:** local and hosted stores implement the same ports. The shared persistence contract tests check the same observable behaviour across implementations. A new store can implement these ports and be selected in `AppBuilder` without rewriting the interactors; contract tests should be run for it too.
+
+### Quality process and final checks
+
+A representative review is PR #11: a non-author reviewer identified cancellation and save-routing issues, repeated hosted lookups, attendance eligibility consistency, and the default event-selection problem. Follow-up commits moved decisions inward, added a shared event policy and regression tests, improved the UI, and reconciled other merged features. The reviewer verified behaviour before merge. PR #22 also made hosted event/notification writes atomic.
+
+The committed Checkstyle profile checks imports, braces, whitespace, overly long lines and related style rules on production and test source. It reports existing findings without failing the build solely on style; this is explicit rather than suppressing findings. JaCoCo measures actual coverage. The default build executes JUnit tests and both Checkstyle tasks. `scripts/architecture_audit.py` is a source-level heuristic, not a full compiler dependency analysis. The CI workflow runs the checks and preserves reports. Use `scripts/quality_summary.py --write` only after a fresh full build to record measured test counts, style findings and coverage. Do not claim metrics before the reports are generated.
+
+The Parent links page now reuses the shared scrollable page, cards, typography, dropdown and button styling. Unlinking requires explicitly selecting an existing relationship, avoiding accidental removal of the initially selected dropdown pair. Only active administrators may manage family links, and only active parent/player accounts are offered for new links. Existing links remain readable and removable when an account is deactivated. Regression tests exercise selection, failed loads, session changes and account eligibility. The local presentation dataset is separate from the original 42-event seeder and contains both historical attendance and upcoming RSVPs. Its launcher uses the same `Main.configure` wiring with an explicit local store, so it is suitable for rehearsal and a network-independent fallback. The hosted demonstration data is documented separately in `db/demo-data.md`.
+
+Known limitations remain visible: hosted authorization is not production-grade, concurrent roster/attendance edits may overwrite intervening edits, and removed-player historical attendance correction remains a product-policy decision. These are not silently reclassified as completed features.

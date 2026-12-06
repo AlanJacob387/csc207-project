@@ -10,8 +10,10 @@ public final class EditAttendanceInputData {
  }
  public EditAttendanceInputData(String eventId, String playerUsername,
          AttendanceRecord.Status status, String notes) {
-  this.eventId = eventId; this.playerUsername = playerUsername;
-  this.status = status; this.notes = notes;
+  this.eventId = eventId;
+  this.playerUsername = playerUsername;
+  this.status = status;
+  this.notes = notes;
  }
  public String getEventId() { return eventId; }
  public String getPlayerUsername() { return playerUsername; }

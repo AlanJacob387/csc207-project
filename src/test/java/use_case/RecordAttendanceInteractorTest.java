@@ -1,6 +1,9 @@
 package use_case;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -9,9 +12,18 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import entity.*;
+import entity.AttendanceRecord;
+import entity.Event;
+import entity.Role;
+import entity.Team;
+import entity.User;
 import use_case.current_user.CurrentUserInterface;
-import use_case.record_attendance.*;
+import use_case.record_attendance.RecordAttendanceDataAccessInterface;
+import use_case.record_attendance.RecordAttendanceInputData;
+import use_case.record_attendance.RecordAttendanceInteractor;
+import use_case.record_attendance.RecordAttendanceOutputBoundary;
+import use_case.record_attendance.RecordAttendanceOutputData;
+import use_case.record_attendance.RecordAttendanceRosterData;
 
 /** Unit tests do not require Swing, disk, or network. */
 public class RecordAttendanceInteractorTest {

@@ -36,7 +36,8 @@ class FlagRainRiskInteractorTest {
             if (date.getDayOfMonth() == 26) {
                 throw new IllegalStateException("No rain probability");
             }
-            return new WeatherForecast(date, 10, date.getDayOfMonth() == 24 ? 59 : 60, location, CLOCK.instant(), false);
+            return new WeatherForecast(date, 10, date.getDayOfMonth() == 24 ? 59 : 60, location, CLOCK.instant(),
+                    false);
         }, CLOCK).execute(new FlagRainRiskInputData("player", null));
         assertNull(result.error);
         assertEquals(3, result.data.events().size());
@@ -128,8 +129,12 @@ class FlagRainRiskInteractorTest {
             users.put("other", new User("other", "pw", "Other", Role.PLAYER));
             team.addPlayer("player");
         }
-        Event add(String id, int offset) { Event event = new Event(id, "team", Event.EventType.PRACTICE,
-                LocalDateTime.now(CLOCK).plusDays(offset), "Toronto", null); events.add(event); return event; }
+        Event add(String id, int offset) {
+            Event event = new Event(id, "team", Event.EventType.PRACTICE,
+                    LocalDateTime.now(CLOCK).plusDays(offset), "Toronto", null);
+            events.add(event);
+            return event;
+        }
         public User get(String username) {
             return users.get(username);
         }

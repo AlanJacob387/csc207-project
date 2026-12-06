@@ -1,6 +1,9 @@
 package use_case;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -18,7 +21,10 @@ import entity.Team;
 import entity.User;
 
 import use_case.current_user.CurrentUserInterface;
-import use_case.list_available_events.*;
+import use_case.list_available_events.AvailableEvent;
+import use_case.list_available_events.ListAvailableEventsDataAccessInterface;
+import use_case.list_available_events.ListAvailableEventsInteractor;
+import use_case.list_available_events.ListAvailableEventsOutputBoundary;
 import use_case.list_available_events.ListAvailableEventsInputBoundary.Mode;
 
 class ListAvailableEventsInteractorTest {

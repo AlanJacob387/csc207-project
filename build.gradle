@@ -1,6 +1,8 @@
 plugins {
     id 'java'
     id 'application'
+    id 'checkstyle'
+    id 'jacoco'
 }
 
 group = 'org.team'
@@ -51,4 +53,50 @@ test {
             excludeTags 'network'
         }
     }
+}
+
+// Reproducible, visible quality reports. Existing style findings are reported,
+// not hidden or made a last-minute release blocker; test failures still fail the build.
+checkstyle {
+    toolVersion = '10.21.4'
+    configFile = file('config/checkstyle/checkstyle.xml')
+    ignoreFailures = true
+    showViolations = true
+}
+
+tasks.withType(Checkstyle).configureEach {
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+jacoco {
+    toolVersion = '0.8.13'
+}
+
+tasks.named('jacocoTestReport') {
+    dependsOn tasks.named('test')
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+// The presentation path deliberately selects a local store even on machines
+// configured for Supabase. Existing seedDemo and run behaviour is unchanged.
+tasks.register('seedPresentation', JavaExec) {
+    group = 'application'
+    description = 'Create a new local presentation store with historical attendance and RSVPs.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'app.PresentationDemo'
+    args 'seed', providers.gradleProperty('presentationData').getOrElse('data/presentation-demo.json')
+}
+
+tasks.register('runPresentation', JavaExec) {
+    group = 'application'
+    description = 'Launch TEAM using an explicitly selected local presentation store.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'app.PresentationDemo'
+    args 'run', providers.gradleProperty('presentationData').getOrElse('data/presentation-demo.json')
 }

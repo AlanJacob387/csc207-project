@@ -1,6 +1,10 @@
 package interface_adapter;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -14,19 +18,40 @@ import entity.AttendanceRecord;
 import entity.Event;
 import entity.RsvpRecord;
 
-import interface_adapter.record_attendance.*;
-import interface_adapter.edit_attendance.*;
-import interface_adapter.rsvp.*;
-import interface_adapter.list_available_events.*;
-import interface_adapter.view_attendance_history.*;
-import interface_adapter.view_stats.*;
+import interface_adapter.record_attendance.RecordAttendanceController;
+import interface_adapter.record_attendance.RecordAttendancePresenter;
+import interface_adapter.record_attendance.RecordAttendanceViewModel;
+import interface_adapter.edit_attendance.EditAttendanceController;
+import interface_adapter.edit_attendance.EditAttendancePresenter;
+import interface_adapter.edit_attendance.EditAttendanceViewModel;
+import interface_adapter.rsvp.RsvpController;
+import interface_adapter.rsvp.RsvpPresenter;
+import interface_adapter.rsvp.RsvpViewModel;
+import interface_adapter.list_available_events.ListAvailableEventsController;
+import interface_adapter.list_available_events.ListAvailableEventsPresenter;
+import interface_adapter.list_available_events.ListAvailableEventsViewModel;
+import interface_adapter.view_attendance_history.ViewAttendanceHistoryController;
+import interface_adapter.view_attendance_history.ViewAttendanceHistoryPresenter;
+import interface_adapter.view_attendance_history.ViewAttendanceHistoryViewModel;
+import interface_adapter.view_stats.ViewStatsController;
+import interface_adapter.view_stats.ViewStatsPresenter;
+import interface_adapter.view_stats.ViewStatsViewModel;
 
-import use_case.record_attendance.*;
-import use_case.edit_attendance.*;
-import use_case.rsvp.*;
-import use_case.list_available_events.*;
-import use_case.view_attendance_history.*;
-import use_case.view_stats.*;
+import use_case.record_attendance.RecordAttendanceInputBoundary;
+import use_case.record_attendance.RecordAttendanceInputData;
+import use_case.record_attendance.RecordAttendanceOutputData;
+import use_case.record_attendance.RecordAttendanceRosterData;
+import use_case.edit_attendance.EditAttendanceInputData;
+import use_case.edit_attendance.EditAttendanceOutputData;
+import use_case.rsvp.RsvpInputData;
+import use_case.rsvp.RsvpOutputData;
+import use_case.list_available_events.AvailableEvent;
+import use_case.list_available_events.ListAvailableEventsInputBoundary;
+import use_case.view_attendance_history.AttendanceHistoryRow;
+import use_case.view_attendance_history.ViewAttendanceHistoryInputData;
+import use_case.view_attendance_history.ViewAttendanceHistoryOutputData;
+import use_case.view_stats.ViewStatsInputData;
+import use_case.view_stats.ViewStatsOutputData;
 
 /** Verifies controller input conversion and presenter output handling. */
 class L2InterfaceAdapterTest {

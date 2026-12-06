@@ -71,7 +71,8 @@ class OpenMeteoWeatherTransportTest {
         final OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
             if (chain.request().url().encodedPath().equals("/search")) {
                 final String address = chain.request().url().queryParameter("q");
-                final String match = address.startsWith("100") ? ADDRESS_FEATURE : ADDRESS_FEATURE.replace("100", "102");
+                final String match = address.startsWith("100") ? ADDRESS_FEATURE : ADDRESS_FEATURE.replace("100",
+                        "102");
                 return response(chain.request(), 200, features(match));
             }
             return response(chain.request(), 200, SAMPLE);

@@ -5,7 +5,8 @@ public final class RsvpInputData {
  private final String eventId;
  private final RsvpRecord.Response response;
  public RsvpInputData(String eventId, RsvpRecord.Response response) {
-  this.eventId = eventId; this.response = response;
+  this.eventId = eventId;
+  this.response = response;
  }
  public String getEventId() { return eventId; }
  public RsvpRecord.Response getResponse() { return response; }

@@ -105,7 +105,8 @@ public class AbsenceNoticesView extends JPanel {
     }
 
     private void refresh() {
-        if (session.isLoggedIn() && (session.getCurrentRole() == Role.PARENT || session.getCurrentRole() == Role.COACH)) {
+        if (session.isLoggedIn() && (session.getCurrentRole() == Role.PARENT
+                || session.getCurrentRole() == Role.COACH)) {
             viewController.execute(selectedChild());
         }
     }

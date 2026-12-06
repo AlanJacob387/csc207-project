@@ -27,9 +27,21 @@ import entity.Role;
 import entity.Team;
 import entity.User;
 import interface_adapter.Session;
-import use_case.link_parent_to_player.*;
-import use_case.submit_absence_notice.*;
-import use_case.view_absence_notices.*;
+import use_case.link_parent_to_player.LinkParentToPlayerDataAccessInterface;
+import use_case.link_parent_to_player.LinkParentToPlayerInputData;
+import use_case.link_parent_to_player.LinkParentToPlayerInteractor;
+import use_case.link_parent_to_player.LinkParentToPlayerOutputBoundary;
+import use_case.link_parent_to_player.LinkParentToPlayerOutputData;
+import use_case.submit_absence_notice.SubmitAbsenceNoticeDataAccessInterface;
+import use_case.submit_absence_notice.SubmitAbsenceNoticeInputData;
+import use_case.submit_absence_notice.SubmitAbsenceNoticeInteractor;
+import use_case.submit_absence_notice.SubmitAbsenceNoticeOutputBoundary;
+import use_case.submit_absence_notice.SubmitAbsenceNoticeOutputData;
+import use_case.view_absence_notices.ViewAbsenceNoticesDataAccessInterface;
+import use_case.view_absence_notices.ViewAbsenceNoticesInputData;
+import use_case.view_absence_notices.ViewAbsenceNoticesInteractor;
+import use_case.view_absence_notices.ViewAbsenceNoticesOutputBoundary;
+import use_case.view_absence_notices.ViewAbsenceNoticesOutputData;
 
 /** Exercises the parent link, absence form, and coach feed using one isolated fake. */
 class ParentAccessInteractorTest {
@@ -276,6 +288,37 @@ class ParentAccessInteractorTest {
 
         link("unlink", "parent", "child");
 
+        assertNull(result.error);
+        assertTrue(store.links.isEmpty());
+    }
+
+    @Test
+    void deactivatedAdministratorCannotManageParentLinks() {
+        signIn("admin");
+        store.users.put("admin", new User("admin", "pw", "Admin", Role.ADMIN, false));
+        link("load", null, null);
+        assertNotNull(result.error);
+        assertNull(result.linked);
+        link("link", "other-parent", "other-child");
+        assertNotNull(result.error);
+        assertEquals(1, store.links.size());
+    }
+
+    @Test
+    void inactiveAccountsCannotBeLinkedButExistingRelationshipsCanBeRemoved() {
+        signIn("admin");
+        store.users.put("parent", new User("parent", "pw", "Parent", Role.PARENT, false));
+        store.users.put("other-child", new User("other-child", "pw", "Child", Role.PLAYER, false));
+        link("load", null, null);
+        assertNull(result.error);
+        assertEquals(List.of("other-parent"), result.linked.parents().stream().map(row -> row.username()).toList());
+        assertEquals(List.of("child"), result.linked.players().stream().map(row -> row.username()).toList());
+        assertEquals(1, result.linked.links().size());
+        link("link", "other-parent", "other-child");
+        assertNotNull(result.error);
+        link("link", "parent", "child");
+        assertNotNull(result.error);
+        link("unlink", "parent", "child");
         assertNull(result.error);
         assertTrue(store.links.isEmpty());
     }

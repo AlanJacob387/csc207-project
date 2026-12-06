@@ -1,0 +1,31 @@
+name: Build and quality reports
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build, tests, Checkstyle and coverage
+        run: bash ./gradlew --no-daemon clean build jacocoTestReport
+      - name: Audit inward dependencies
+        run: python3 scripts/architecture_audit.py
+      - name: Summarize verification
+        run: python3 scripts/quality_summary.py
+      - name: Retain reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: team-quality-reports
+          path: |
+            build/reports/
+            build/test-results/test/
+          if-no-files-found: warn

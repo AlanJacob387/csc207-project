@@ -967,10 +967,11 @@ On the local file, a genuinely empty store receives the presentation dataset
 described in section 10 (`admin1`, `coach1`-`coach2`, `player1`-`player8`,
 `parent1`-`parent4`, password `pw`), and an existing store keeps its data.
 `seedDemo` refuses an existing destination. A hosted database is shared, so it
-only gets `coach1`, `player1`, `parent1`, `admin1` (password `teampass`, hashed as
-written) and a team, inserted where missing, and only while the store holds no
-account of its own. The local dataset's passwords are stored as given: `pw` is
-shorter than the password rule allows, so sign-in does not re-hash it.
+only gets `coach1`, `player1`, `parent1`, `admin1` (built-in password `teampass`,
+hashed as written) and a team, inserted where missing, and only while the store
+holds no account of its own. The richer hosted dataset in `db/demo-data.sql` sets
+every demo account's password to `pw`. The local dataset's passwords are stored as
+given: `pw` is shorter than the password rule allows, so sign-in does not re-hash it.
 
 To use the shared database, start the app, open **Database settings** on the
 sign-in page, paste the project URL and publishable key, test and save
@@ -1028,8 +1029,9 @@ sign-in page, paste the project URL and publishable key, test and save
   check something the client cannot forge (`auth.uid()` with real Supabase
   accounts), which is the migration described above.
 - **The demo accounts ship on the shared database.** The first start against a
-  project inserts `coach1`, `player1`, `parent1` and `admin1`, all with password
-  `teampass`, because the README needs a way to sign in. That is a default
+  project inserts `coach1`, `player1`, `parent1` and `admin1`, all with the built-in
+  password `teampass` (the demo script `db/demo-data.sql` later resets them to `pw`),
+  because the README needs a way to sign in. That is a default
   administrative credential on a store anyone with the publishable key can read and
   write. The seed only runs while the store holds no account of its own (nothing
   outside those four names), so once a real account exists a demo account that was

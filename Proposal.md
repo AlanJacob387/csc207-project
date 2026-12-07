@@ -1,6 +1,6 @@
 # TEAM (Team Events and Athlete Management) — Feature Proposal
 
-This is the original development proposal. For the delivered, nontechnical MVP and final user stories, see [Specification.md](Specification.md).
+This is the original development proposal. For the delivered MVP and final user stories, see [README.md](README.md).
 
 ## Overview
 TEAM is a desktop application that keeps a sports team's schedule, attendance, stats and team information in one place. Coaches plan and publish practices and games, players see their commitments and RSVP, parents follow their child's schedule, and admins keep rosters and accounts organised. All four roles share one interface, and each role sees only the pages it needs.
@@ -16,7 +16,7 @@ Each feature is one **Clean Architecture vertical slice**: `use_case/<name>/` �
 
 ## 2. Roles and role-based navigation
 **What it is.** Four roles — coach, player, parent, admin — and each one sees only the pages that make sense for them. **Status: built** (Sprint 1).
-**How we'll implement it.** The logged-in role lives in `Session`; `AppShell` rebuilds the sidebar whenever the session changes, showing only allowed pages. The role→page map is written down in `Lane-L3.md`. *(Plan.md → 1.5, lane L3, Sprint 1 — done; one-role-per-user is decision D5.)*
+**How we'll implement it.** The logged-in role lives in `Session`; `AppShell` rebuilds the sidebar whenever the session changes, showing only allowed pages. The role→page map lives in `AppShell`. *(Plan.md → 1.5, lane L3, Sprint 1 — done; one-role-per-user is decision D5.)*
 
 ## 3. Creating events — practices and games
 **What it is.** A coach schedules a practice or a game with a date, time, location and (for games) an opponent.
